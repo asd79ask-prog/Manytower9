@@ -1,0 +1,2609 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>شبكة كيانات: أرقام + IMEI + مواقع</title>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<link rel="stylesheet" href="https://js.arcgis.com/4.29/esri/themes/light/main.css">
+<script src="https://js.arcgis.com/4.29/"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+body{font-family:Tahoma,Arial,sans-serif;background:#f3f4f6;margin:0;padding:16px;color:#111827}
+h1,h2,h3{margin:0 0 10px}
+.card{background:#fff;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.box{border:1px solid #e5e7eb;border-radius:12px;padding:12px;background:#fafafa}
+input,button,label,select{font:inherit}
+input,select{padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px}
+button{padding:9px 14px;background:#2563eb;color:#fff;border:none;border-radius:8px;cursor:pointer}
+button.secondary{background:#475569}
+button.green{background:#059669}
+button.orange{background:#ea580c}
+button.red{background:#dc2626}
+.small{font-size:12px;color:#64748b}
+.error,.success,.warn{display:none;padding:10px;border-radius:10px;margin:10px 0}
+.error{background:#fee2e2;color:#991b1b}
+.success{background:#dcfce7;color:#166534}
+.warn{background:#fef3c7;color:#92400e}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.stat{background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:12px}
+.label{color:#64748b;font-size:12px;margin-bottom:6px}
+.value{font-size:18px;font-weight:700;word-break:break-word}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid #e5e7eb;padding:8px;text-align:center;font-size:13px;vertical-align:top}
+th{background:#f8fafc;position:sticky;top:0}
+.scroll{max-height:420px;overflow:auto;border:1px solid #e5e7eb;border-radius:12px}
+.badge{display:inline-block;border-radius:999px;padding:4px 8px;font-size:12px;font-weight:700}
+.badge.strong{background:#dcfce7;color:#166534}
+.badge.medium{background:#fef3c7;color:#92400e}
+.badge.weak{background:#fee2e2;color:#991b1b}
+.badge.danger{background:#fee2e2;color:#991b1b}
+.badge.info{background:#dbeafe;color:#1d4ed8}
+.files-list{line-height:1.9}
+#entityGraph{border:1px solid #e5e7eb;border-radius:12px;background:#fff;overflow:auto;min-height:620px}
+.legend{display:flex;gap:10px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px}
+.kpi{display:inline-block;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:999px;padding:4px 10px;margin:2px;font-size:12px}
+#entityGraph.free-mode{min-height:680px}
+.graph-toolbar-note{font-size:12px;color:#64748b;margin-top:8px}
+#graphNodeDetails .value-list{line-height:1.8}
+
+#crossCompanyMapWrap{margin-top:12px;border:1px solid #e5e7eb;border-radius:12px;padding:10px;background:#fafafa}
+#crossCompanyMap{height:420px;border:1px solid #d1d5db;border-radius:10px;overflow:hidden;background:#fff}
+.leaflet-popup-content{font-family:Tahoma,Arial,sans-serif;font-size:12px;line-height:1.6}
+.leaflet-popup-content-wrapper{max-height:180px;overflow:auto}
+.leaflet-popup-tip-container{display:block}
+.leaflet-tooltip.distance-label{background:#111827;color:#fff;border:none;border-radius:999px;padding:2px 8px;box-shadow:none}
+.map-mini-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.map-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.map-note{font-size:12px;color:#64748b;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>شبكة كيانات: أرقام + IMEI + مواقع</h1>
+<div class="small">
+هذه النسخة تدعم: الربط عبر IMEI، تمييز IMEI الخطيرة، الرسم الحر والهيكلي، تصدير PDF، والبحث حسب الموقع والفترة الزمنية مع دعم ملف أبراج زين الاختياري.
+</div>
+
+<div id="error" class="error"></div>
+<div id="success" class="success"></div>
+<div id="warn" class="warn"></div>
+
+<div class="card">
+  <h2>1) رفع الملفات</h2>
+  <div class="grid2">
+    <div class="box">
+      <h3>زين - قوائم المكالمات (CDR)</h3>
+      <input type="file" id="zainCdrFiles" accept=".xlsx,.xls" multiple>
+    </div>
+    <div class="box">
+      <h3>زين - قوائم IMEI</h3>
+      <input type="file" id="zainImeiFiles" accept=".xlsx,.xls" multiple>
+    </div>
+    <div class="box">
+      <h3>آسيا سيل - CDR</h3>
+      <input type="file" id="asiaCdrFiles" accept=".xlsx,.xls" multiple>
+    </div>
+    <div class="box">
+      <h3>أبراج زين (اختياري)</h3>
+      <input type="file" id="zainTowerFiles" accept=".xlsx,.xls">
+      <div class="small">الربط: Site ID في CDR = LAC_Cell ID/ECGI في ملف الأبراج</div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button id="analyzeBtn">تحليل الملفات</button>
+    <button id="resetBtn" class="secondary">تصفير</button>
+    <button id="exportExcelBtn" class="green">تصدير Excel</button>
+    <button id="exportPdfBtn" class="green">تصدير PDF</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>2) إعدادات الربط</h2>
+  <div class="row">
+    <label><input type="checkbox" id="useImei" checked> إظهار عقد IMEI</label>
+    <label><input type="checkbox" id="useLocations"> إظهار عقد المواقع</label>
+    <label><input type="checkbox" id="useContacts"> احتساب جهات الاتصال في جدول الارتباط</label>
+    <label><input type="checkbox" id="useTime"> احتساب الوقت في جدول الارتباط</label>
+    <label><input type="checkbox" id="showNumberLinks" checked> إظهار روابط مباشرة بين الأرقام</label>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label>نوع الرسم
+      <select id="graphMode">
+        <option value="svg">الرسم الثابت</option>
+        <option value="free">الرسم الحر القابل للسحب</option>
+        <option value="hier">الرسم الهيكلي</option>
+      </select>
+    </label>
+
+    <label>عتبة IMEI الخطيرة
+      <input id="dangerImeiThreshold" type="number" value="3" min="2" max="20" style="width:80px">
+    </label>
+
+    <label>نافذة المطابقة الزمنية (دقيقة)
+      <input id="timeWindowMin" type="number" value="30" min="1" max="240" style="width:80px">
+    </label>
+
+    <label>فلتر موقع للمطابقة
+      <input id="locationMatchFilter" placeholder="مثال: البياع">
+    </label>
+
+    <label>مسافة التقاطع بين الشركات (متر)
+      <input id="crossDistanceM" type="number" value="500" min="50" max="5000" style="width:90px">
+    </label>
+  </div>
+</div>
+
+<div class="card">
+  <h2>3) الملفات المحللة والأرقام المستنتجة</h2>
+  <div id="fileMatches" class="files-list small">لا توجد ملفات محللة بعد.</div>
+</div>
+
+<div class="card">
+  <h2>4) تشخيص الاستخراج</h2>
+  <div id="debugProfiles" class="files-list small">لا توجد بيانات بعد.</div>
+</div>
+
+<div class="card">
+  <h2>5) ملخص</h2>
+  <div id="stats" class="stats"></div>
+</div>
+
+<div class="card">
+  <h2>6) جدول الأرقام المحللة</h2>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>الرقم</th>
+          <th>الشركة</th>
+          <th>عدد الملفات</th>
+          <th>عدد السجلات</th>
+          <th>عدد IMEI</th>
+          <th>كل IMEI</th>
+          <th>عدد المواقع</th>
+          <th>عينات مواقع</th>
+          <th>عدد الجهات</th>
+          <th>أول ظهور</th>
+          <th>آخر ظهور</th>
+        </tr>
+      </thead>
+      <tbody id="numbersTbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>7) جدول الارتباطات</h2>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>الرقم A</th>
+          <th>الرقم B</th>
+          <th>درجة الارتباط</th>
+          <th>التقييم</th>
+          <th>IMEI مشتركة</th>
+          <th>القيم المشتركة للـ IMEI</th>
+          <th>مواقع مشتركة</th>
+          <th>القيم المشتركة للمواقع</th>
+          <th>جهات مشتركة</th>
+          <th>وقت مشترك</th>
+        </tr>
+      </thead>
+      <tbody id="linksTbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>8) جدول IMEI الخطيرة</h2>
+  <div class="small">الـ IMEI الخطيرة هي التي ظهرت مع عدد أرقام يساوي أو يتجاوز العتبة المحددة أعلاه.</div>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>IMEI</th>
+          <th>عدد الأرقام</th>
+          <th>الأرقام المرتبطة</th>
+          <th>الخطورة</th>
+        </tr>
+      </thead>
+      <tbody id="dangerImeiTbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>9) المطابقة المكانية الزمنية بين الأرقام</h2>
+  <div class="small">يفيد لمعرفة هل رقمان ظهرا في نفس الموقع أو المنطقة خلال نفس النافذة الزمنية.</div>
+  <div class="scroll" style="margin-top:10px">
+    <table>
+      <thead>
+        <tr>
+          <th>الرقم A</th>
+          <th>الرقم B</th>
+          <th>عدد المطابقات</th>
+          <th>عينات</th>
+        </tr>
+      </thead>
+      <tbody id="locationTimeTbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>9-ب) تشخيص تقاطع مواقع زين</h2>
+  <div class="small">هذا الجدول يفحص فقط أرقام زين، ويعرض هل يوجد بينها تقاطع فعلي في Site ID أو Call Location. يفيد لمعرفة هل غياب زين من القسم 9 سببه الكود أم عدم وجود تقاطع في البيانات.</div>
+  <div class="scroll" style="margin-top:10px">
+    <table>
+      <thead>
+        <tr>
+          <th>الرقم A</th>
+          <th>الرقم B</th>
+          <th>Site ID مشتركة</th>
+          <th>نسبة التقاطع</th>
+          <th>القيم المشتركة</th>
+          <th>Call Location مشتركة</th>
+          <th>نسبة التقاطع</th>
+          <th>القيم المشتركة</th>
+          <th>أحداث مشتركة</th>
+        </tr>
+      </thead>
+      <tbody id="zainSiteIntersectTbody"></tbody>
+    </table>
+  </div>
+  <div id="zainIntersectDetails" class="box" style="margin-top:12px"><div class="small">اضغط زر "عرض" لإظهار الأحداث المشتركة بين أي زوج من أرقام زين.</div></div>
+</div>
+
+<div class="card">
+  <h2>9-ج) تشخيص تقاطع مواقع آسيا سيل</h2>
+  <div class="small">هذا الجدول يفحص فقط أرقام آسيا سيل، ويعرض هل يوجد بينها تقاطع فعلي في SITE_ID أو SITE_NAME.</div>
+  <div class="scroll" style="margin-top:10px">
+    <table>
+      <thead>
+        <tr>
+          <th>الرقم A</th>
+          <th>الرقم B</th>
+          <th>SITE_ID مشتركة</th>
+          <th>نسبة التقاطع</th>
+          <th>القيم المشتركة</th>
+          <th>SITE_NAME مشتركة</th>
+          <th>نسبة التقاطع</th>
+          <th>القيم المشتركة</th>
+          <th>أحداث مشتركة</th>
+        </tr>
+      </thead>
+      <tbody id="asiaSiteIntersectTbody"></tbody>
+    </table>
+  </div>
+  <div id="asiaIntersectDetails" class="box" style="margin-top:12px"><div class="small">اضغط زر "عرض" لإظهار الأحداث المشتركة بين أي زوج من أرقام آسيا سيل.</div></div>
+</div>
+
+<div class="card">
+  <h2>9-د) تشخيص تقاطع المواقع بين زين وآسيا سيل</h2>
+  <div class="small">يفحص هذا الجدول التقاطع بين أرقام زين وآسيا سيل عبر اسم المنطقة النصي أو القرب الجغرافي بالإحداثيات ضمن المسافة المحددة أعلاه.</div>
+  <div class="scroll" style="margin-top:10px">
+    <table>
+      <thead>
+        <tr>
+          <th>رقم زين</th>
+          <th>رقم آسيا سيل</th>
+          <th>أسماء مناطق مشتركة</th>
+          <th>نسبة النص</th>
+          <th>مطابقات جغرافية</th>
+          <th>أقرب مسافة</th>
+          <th>أحداث مشتركة</th>
+          <th>تفاصيل</th>
+        </tr>
+      </thead>
+      <tbody id="crossCompanyIntersectTbody"></tbody>
+    </table>
+  </div>
+  <div id="crossCompanyIntersectDetails" class="box" style="margin-top:12px"><div class="small">اضغط زر "عرض" لإظهار الأحداث المشتركة بين زين وآسيا سيل.</div></div>
+</div>
+
+<div class="card">
+  <h2>10) بحث حسب الموقع والفترة الزمنية</h2>
+  <div class="row">
+    <label>الشركة
+      <select id="searchCompany">
+        <option value="">الكل</option>
+        <option value="زين">زين</option>
+        <option value="آسيا سيل">آسيا سيل</option>
+      </select>
+    </label>
+
+    <label>Site ID
+      <input id="searchSiteId" placeholder="مثال: 0523046678">
+    </label>
+
+    <label>اسم الموقع / المنطقة
+      <input id="searchLocationText" placeholder="زين: Call Location / آسيا سيل: SITE_NAME">
+    </label>
+
+    <label>من
+      <input id="searchTimeFrom" type="datetime-local">
+    </label>
+
+    <label>إلى
+      <input id="searchTimeTo" type="datetime-local">
+    </label>
+
+    <label>رقم الهدف (اختياري)
+      <input id="searchTargetNumber" placeholder="مثال: 7724727812">
+    </label>
+
+    <label><input type="checkbox" id="searchOnlyWithTarget"> أظهر فقط من كان مع رقم الهدف</label>
+
+    <button id="searchByLocationTimeBtn" class="orange">بحث</button>
+  </div>
+  <div class="small" style="margin-top:8px">
+    يمكنك البحث بـ Site ID فقط، أو باسم الموقع فقط، أو بهما معًا. بالنسبة لزين سيتم البحث في Call Location، وبالنسبة لآسيا سيل في SITE_NAME.
+  </div>
+
+  <div class="scroll" style="margin-top:12px">
+    <table>
+      <thead>
+        <tr>
+          <th>الرقم</th>
+          <th>الشركة</th>
+          <th>عدد مرات الظهور</th>
+          <th>أقرب فرق زمني للهدف</th>
+          <th>متوسط الفرق الزمني</th>
+          <th>أول ظهور</th>
+          <th>آخر ظهور</th>
+          <th>عينات</th>
+        </tr>
+      </thead>
+      <tbody id="locationWindowTbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>11) شبكة الكيانات</h2>
+  <div class="small" style="margin-bottom:10px">يمكنك التبديل بين الرسم الثابت الملون، والرسم الحر، أو الرسم الهيكلي. IMEI الخطيرة تظهر باللون الأحمر.</div>
+  <div class="row" style="margin-bottom:10px">
+    <label>فلتر رقم <input id="numberFilter" placeholder="مثال: 7724727812"></label>
+    <label>حد أقصى لعقد IMEI <input id="imeiLimit" type="number" value="20" min="1" max="200" style="width:80px"></label>
+    <label>حد أقصى لعقد المواقع <input id="locationLimit" type="number" value="20" min="1" max="200" style="width:80px"></label>
+    <button id="applyFilterBtn" class="orange">تحديث الرسم</button>
+    <button id="resetGraphBtn" class="secondary">إعادة ضبط الرسم</button>
+    <button id="pinSelectedBtn" class="green">تثبيت/إلغاء تثبيت العقدة المحددة</button>
+  </div>
+  <div class="legend" style="margin-bottom:10px">
+    <span><i style="background:#dcfce7;border:1px solid #047857"></i> رقم</span>
+    <span><i style="background:#fef3c7;border:1px solid #b45309"></i> IMEI</span>
+    <span><i style="background:#fee2e2;border:1px solid #dc2626"></i> IMEI خطيرة</span>
+    <span><i style="background:#dbeafe;border:1px solid #1d4ed8"></i> موقع</span>
+    <span><i style="background:#ffffff;border:2px dashed #6b7280"></i> رابط مباشر بين رقمين</span>
+  </div>
+  <div id="entityGraph"></div>
+  <div id="graphNodeDetails" class="box" style="margin-top:12px"><div class="small">اضغط على أي عقدة في الرسم الحر أو الهيكلي لإظهار تفاصيلها هنا.</div></div>
+</div>
+
+<script>
+let profiles = new Map();
+let fileMatches = [];
+let pairResults = [];
+let freeNetwork = null;
+let pinnedNodes = new Set();
+let selectedGraphNodeId = null;
+let zainTowerMap = new Map();
+
+function showError(msg){
+  const el=document.getElementById('error');
+  el.style.display='block';
+  el.textContent=msg;
+  document.getElementById('success').style.display='none';
+}
+function showSuccess(msg){
+  const el=document.getElementById('success');
+  el.style.display='block';
+  el.textContent=msg;
+  document.getElementById('error').style.display='none';
+}
+function showWarn(msg){
+  const el=document.getElementById('warn');
+  el.style.display='block';
+  el.textContent=msg;
+}
+function clearMessages(){
+  document.getElementById('error').style.display='none';
+  document.getElementById('success').style.display='none';
+  document.getElementById('warn').style.display='none';
+}
+
+function onlyDigits(v){ return String(v ?? '').replace(/\D/g,''); }
+
+function displayPhone(v){
+  let s = onlyDigits(v);
+  if(!s) return '';
+  if(s.startsWith('00964')) s = s.slice(5);
+  else if(s.startsWith('964')) s = s.slice(3);
+  if(s.startsWith('0') && s.length === 11) s = s.slice(1);
+  return s;
+}
+
+function isRealPhone(v){ return /^7\d{9}$/.test(displayPhone(v)); }
+function normalizeHeader(v){ return String(v??'').trim().replace(/\s+/g,'_').toUpperCase(); }
+function normalizeLocationText(v){ return String(v || '').trim().replace(/\s+/g,' ').toLowerCase(); }
+
+function parseCoordValue(v){
+  if(v === null || v === undefined || v === '') return null;
+  const n = Number(String(v).trim());
+  return Number.isFinite(n) ? n : null;
+}
+function getRowLat(r){
+  return parseCoordValue(r?.lat ?? r?.LAT ?? r?.Latitude ?? r?.latitude ?? r?.Y ?? null);
+}
+function getRowLon(r){
+  return parseCoordValue(r?.lon ?? r?.LON ?? r?.Long ?? r?.LONG ?? r?.Longitude ?? r?.longitude ?? r?.X ?? null);
+}
+function getTowerLat(r){ return parseCoordValue(r?.lat ?? r?.LAT ?? r?.Latitude ?? null); }
+function getTowerLon(r){ return parseCoordValue(r?.Long ?? r?.LONG ?? r?.lon ?? r?.LON ?? r?.Longitude ?? null); }
+function normalizeSiteKey(v){
+  if(v === null || v === undefined) return '';
+  let s = String(v).trim();
+  if(s.endsWith('.0')) s = s.slice(0, -2);
+  s = s.replace(/‏|‎/g, '').replace(/\s+/g,'');
+  s = s.replace(/[^0-9]/g, '');
+  return s;
+}
+
+function normalizeLooseText(v){
+  let s = String(v || '').toLowerCase().trim();
+  s = s.replace(/[ً-ٰٟ]/g, '');
+  s = s.replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي');
+  const replacements = [
+    [/baghdad|bgd/g, ' بغداد '],
+    [/bayaa|baya|baya'a/g, ' بياع '],
+    [/saydiya|saidiya|saydiya/g, ' سيديه '],
+    [/jamela|jameela|jamilah/g, ' جميله '],
+    [/hyalaqari|halaqari|hyalakari/g, ' حي العسكري '],
+    [/sector|sec|cell|site|tower|lac|ecgi|ubg/g, ' '],
+    [/zone|dist|district|area/g, ' '],
+    [/_|-|\//g, ' ']
+  ];
+  for (const [pat, rep] of replacements) s = s.replace(pat, rep);
+  s = s.replace(/[^a-z0-9؀-ۿ\s]/g, ' ');
+  s = s.replace(/\s+/g, ' ').trim();
+  return s;
+}
+
+function textSimilarityLoose(a, b){
+  const na = normalizeLooseText(a);
+  const nb = normalizeLooseText(b);
+  if(!na || !nb) return false;
+  if(na === nb) return true;
+  if(na.includes(nb) || nb.includes(na)) return true;
+  const ta = new Set(na.split(' ').filter(Boolean));
+  const tb = new Set(nb.split(' ').filter(Boolean));
+  let shared = 0;
+  ta.forEach(t => { if(tb.has(t)) shared++; });
+  return shared > 0;
+}
+
+function parseMaybeDate(v){
+  if(v instanceof Date) return v;
+  if(typeof v === 'number'){
+    const d = XLSX.SSF.parse_date_code(v);
+    if(d) return new Date(d.y, d.m-1, d.d, d.H, d.M, d.S);
+  }
+  const s = String(v??'').trim();
+  if(!s) return null;
+  const d = new Date(s);
+  if(!isNaN(d)) return d;
+  const m=s.match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})(?::(\d{2}))?/);
+  if(m) return new Date(+m[3], +m[2]-1, +m[1], +m[4], +m[5], +(m[6]||0));
+  return null;
+}
+
+function parseDateTimeLocalValue(v){
+  if(!v) return null;
+  const d = new Date(v);
+  return isNaN(d) ? null : d;
+}
+
+function formatDateTime(dt){
+  if(!dt) return '-';
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth()+1).padStart(2,'0');
+  const d = String(dt.getDate()).padStart(2,'0');
+  const hh = String(dt.getHours()).padStart(2,'0');
+  const mm = String(dt.getMinutes()).padStart(2,'0');
+  return `${y}-${m}-${d} ${hh}:${mm}`;
+}
+
+function parseMaybeFloat(v){
+  const s = String(v ?? '').trim();
+  if(!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+function formatTowerSample(ev){
+  const parts = [];
+  if(ev.callLocation) parts.push(ev.callLocation);
+  else if(ev.siteName) parts.push(ev.siteName);
+  else if(ev.location) parts.push(ev.location);
+  if(ev.towerName) parts.push('برج زين: ' + ev.towerName);
+  if(ev.siteId) parts.push('Site ID: ' + ev.siteId);
+  if(ev.lat != null && ev.lon != null) parts.push(`(${ev.lat}, ${ev.lon})`);
+  if(ev.bore != null && ev.bore !== '') parts.push('Bore: ' + ev.bore);
+  if(ev.imei) parts.push('IMEI: ' + ev.imei);
+  return parts.join('<br>');
+}
+
+function findHeaderRow(rows, expected){
+  const normExpected = expected.map(normalizeHeader);
+  for(let i=0;i<Math.min(rows.length,60);i++){
+    const row = rows[i].map(normalizeHeader);
+    const hits = normExpected.filter(h=>row.includes(h)).length;
+    if(hits >= Math.max(2, Math.ceil(normExpected.length*0.5))) return i;
+  }
+  return -1;
+}
+
+async function parseSheetWithHeaders(file, expected){
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, {type:'array', cellDates:true});
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(sheet, {header:1, defval:''});
+  const idx = findHeaderRow(rows, expected);
+  if(idx === -1) throw new Error(`تعذر العثور على صف العناوين في الملف: ${file.name}`);
+  const metaRows = rows.slice(0, idx);
+  const headers = rows[idx].map(normalizeHeader);
+  const data = rows.slice(idx+1).filter(r=>r.some(v=>String(v??'').trim()!=='' )).map(r=>{
+    const o = {};
+    headers.forEach((h,i)=>o[h]=r[i]??'');
+    return o;
+  });
+  return {metaRows, data};
+}
+
+async function parseZainTowerFile(file){
+  const parsed = await parseSheetWithHeaders(file, ['LAC_Cell ID/ECGI','Site Name','lat','Long','Bore']);
+  const map = new Map();
+  parsed.data.forEach(r=>{
+    const key = normalizeSiteKey(r['LAC_CELL_ID/ECGI'] ?? r['LAC_CELL_ID_ECGI'] ?? r['LAC_CELL ID/ECGI'] ?? r['LAC_CELL ID_ECGI'] ?? r['LAC_CELL ID ECGI']);
+    if(!key) return;
+    const tower = {
+      siteKey: key,
+      siteName: String(r['SITE_NAME'] ?? '').trim(),
+      lat: parseMaybeFloat(r['LAT']),
+      lon: parseMaybeFloat(r['LONG']),
+      bore: String(r['BORE'] ?? '').trim()
+    };
+    map.set(key, tower);
+  });
+  return map;
+}
+
+function detectFromFilename(name){
+  const all = String(name).match(/\d+/g) || [];
+  for(const part of all){
+    const p = displayPhone(part);
+    if(isRealPhone(p)) return p;
+  }
+  return '';
+}
+
+function detectZainSubject(metaRows, rows, mode, fileName=''){
+  for(const row of metaRows){
+    for(const cell of row){
+      const txt = String(cell??'');
+      let m = txt.match(/(?:Subscriber\s*No|Subno)\s*:?\s*(\d{10,15})/i);
+      if(m){
+        const p = displayPhone(m[1]);
+        if(isRealPhone(p)) return p;
+      }
+      m = txt.match(/\b(\d{10,15})\b/);
+      if(m){
+        const p = displayPhone(m[1]);
+        if(isRealPhone(p)) return p;
+      }
+    }
+  }
+
+  const fromName = detectFromFilename(fileName);
+  if(fromName) return fromName;
+
+  const counter = new Map();
+  if(mode === 'cdr'){
+    rows.forEach(r=>{
+      const split = String(r.SPLIT||'').trim();
+      const a = displayPhone(r.CALLING_NUMBER);
+      const b = displayPhone(r.CALLED_NUMBER);
+      if((split==='1'||split==='4') && isRealPhone(a)) counter.set(a, (counter.get(a)||0)+1);
+      if((split==='2'||split==='3') && isRealPhone(b)) counter.set(b, (counter.get(b)||0)+1);
+    });
+  } else {
+    rows.forEach(r=>{
+      const a = displayPhone(r.CALLING_NUMBER);
+      const b = displayPhone(r.CALLED_NUMBER);
+      const cI = onlyDigits(r.CALLING_IMEI || r['CALLING IMEI']);
+      const dI = onlyDigits(r.CALLED_IMEI || r['CALLED IMEI']);
+      if(isRealPhone(a) && cI) counter.set(a, (counter.get(a)||0)+1);
+      if(isRealPhone(b) && dI) counter.set(b, (counter.get(b)||0)+1);
+    });
+  }
+  let best='', max=0;
+  for(const [n,c] of counter){ if(c>max){ best=n; max=c; } }
+  return best;
+}
+
+function detectAsiaSubject(rows, fileName=''){
+  const fromName = detectFromFilename(fileName);
+  if(fromName) return fromName;
+  const counter = new Map();
+  rows.forEach(r=>{
+    const a = displayPhone(r.CALLER_NUMBER);
+    const b = displayPhone(r.CALLED_NUMBER);
+    const im = onlyDigits(r.CHARGED_MOBILE_USER_IMEI);
+    if(isRealPhone(a)) counter.set(a, (counter.get(a)||0) + (im ? 2 : 1));
+    if(isRealPhone(b)) counter.set(b, (counter.get(b)||0)+1);
+  });
+  let best='', max=0;
+  for(const [n,c] of counter){ if(c>max){ best=n; max=c; } }
+  return best;
+}
+
+function ensureProfile(num, company='-'){
+  if(!profiles.has(num)){
+    profiles.set(num, {
+      number:num,
+      company,
+      sourceFiles:new Set(),
+      records:0,
+      imeis:new Set(),
+      imeiCounts:new Map(),
+      locations:new Set(),
+      locationCounts:new Map(),
+      contacts:new Set(),
+      contactCounts:new Map(),
+      timeBuckets:new Set(),
+      siteIds:new Set(),
+      callLocations:new Set(),
+      siteNames:new Set(),
+      events:[],
+      eventKeys:new Set(),
+      first:null,
+      last:null
+    });
+  }
+  return profiles.get(num);
+}
+
+function addDateSpan(entry, dt){
+  if(!dt) return;
+  if(!entry.first || dt < entry.first) entry.first = dt;
+  if(!entry.last || dt > entry.last) entry.last = dt;
+}
+
+function addTimeBucket(entry, dt){
+  if(!dt) return;
+  entry.timeBuckets.add(`${dt.getHours()}|${dt.getDay()}`);
+}
+
+function addImei(entry, imei){
+  const im = onlyDigits(imei);
+  if(!im || im === '0') return;
+  entry.imeis.add(im);
+  entry.imeiCounts.set(im, (entry.imeiCounts.get(im)||0)+1);
+}
+
+function addLocation(entry, loc){
+  const v = String(loc || '').trim();
+  if(!v) return;
+  entry.locations.add(v);
+  entry.locationCounts.set(v, (entry.locationCounts.get(v) || 0) + 1);
+}
+
+function addSiteId(entry, siteId){
+  const s = normalizeSiteKey(siteId);
+  if(!s) return;
+  entry.siteIds.add(s);
+}
+
+function addCallLocation(entry, loc){
+  const s = normalizeLooseText(loc);
+  if(!s) return;
+  entry.callLocations.add(s);
+}
+
+function addSiteName(entry, name){
+  const s = normalizeLooseText(name);
+  if(!s) return;
+  entry.siteNames.add(s);
+}
+
+function addContact(entry, phone){
+  const p = displayPhone(phone);
+  if(!isRealPhone(p) || p === entry.number) return;
+  entry.contacts.add(p);
+  entry.contactCounts.set(p, (entry.contactCounts.get(p) || 0) + 1);
+}
+
+function addEvent(entry, event){
+  const dateStr = event.date ? event.date.toISOString() : '';
+  const key = [
+    event.type || '',
+    dateStr,
+    event.location || '',
+    event.imei || '',
+    event.other || '',
+    event.file || '',
+    event.siteId || ''
+  ].join('|');
+
+  if(entry.eventKeys.has(key)) return;
+  entry.eventKeys.add(key);
+  entry.events.push(event);
+}
+
+function sampleValues(setObj, limit=5){ return [...(setObj||[])].slice(0, limit).join(' | '); }
+function shortJoin(arr, limit=6){ return (arr || []).slice(0, limit).join(' | ') || '-'; }
+
+async function analyzeFiles(){
+  clearMessages();
+  try{
+    profiles = new Map();
+    fileMatches = [];
+    pairResults = [];
+    zainTowerMap = new Map();
+
+    const zainCdrFiles = [...document.getElementById('zainCdrFiles').files];
+    const zainImeiFiles = [...document.getElementById('zainImeiFiles').files];
+    const asiaFiles = [...document.getElementById('asiaCdrFiles').files];
+    const zainTowerFiles = [...document.getElementById('zainTowerFiles').files];
+    const total = zainCdrFiles.length + zainImeiFiles.length + asiaFiles.length + zainTowerFiles.length;
+    if(!(zainCdrFiles.length + zainImeiFiles.length + asiaFiles.length)) throw new Error('اختر ملف CDR أو IMEI واحدًا على الأقل.');
+
+    if(zainTowerFiles.length){
+      zainTowerMap = await parseZainTowerFile(zainTowerFiles[0]);
+      fileMatches.push({
+        file:zainTowerFiles[0].name,
+        type:'zain_towers',
+        subject:`عدد الأبراج: ${zainTowerMap.size}`,
+        company:'زين'
+      });
+      if(zainTowerMap.size){
+        showWarn(`تم تحميل ملف أبراج زين واستخراج ${zainTowerMap.size} برج/معرّف.`);
+      }
+    }
+
+    for(const file of zainCdrFiles){
+      const parsed = await parseSheetWithHeaders(file, ['DATE','CALL_TYPE','DURATION','CALLING_NUMBER','CALLED_NUMBER','CALL_LOCATION','SITE_ID','SPLIT']);
+      const subject = detectZainSubject(parsed.metaRows, parsed.data, 'cdr', file.name);
+      if(!subject){
+        fileMatches.push({file:file.name, type:'zain_cdr', subject:'غير مستخرج', company:'زين'});
+        continue;
+      }
+
+      const p = ensureProfile(subject, 'زين');
+      p.sourceFiles.add(file.name);
+      fileMatches.push({file:file.name, type:'zain_cdr', subject, company:'زين'});
+
+      parsed.data.forEach(r=>{
+        const dt = parseMaybeDate(r.DATE);
+        const a = displayPhone(r.CALLING_NUMBER);
+        const b = displayPhone(r.CALLED_NUMBER);
+        const split = String(r.SPLIT||'').trim();
+        const site = String(r.CALL_LOCATION||'').trim();
+        const siteId = normalizeSiteKey(r.SITE_ID);
+        const tower = zainTowerMap.get(siteId);
+        const towerName = tower?.siteName || '';
+        const locValue = [site, towerName || '', siteId].filter(Boolean).join(' | ');
+
+        p.records++;
+        if(locValue) addLocation(p, locValue);
+        addSiteId(p, siteId);
+        addCallLocation(p, site);
+        if(site) addSiteName(p, site);
+        addDateSpan(p, dt);
+        addTimeBucket(p, dt);
+
+        let other = '';
+        if(a === subject) other = b;
+        else if(b === subject) other = a;
+        else if(split==='1'||split==='4') other = b;
+        else if(split==='2'||split==='3') other = a;
+
+        if(isRealPhone(other) && other !== subject) addContact(p, other);
+
+        addEvent(p, {
+          type:'cdr',
+          date: dt,
+          location: locValue,
+          siteId,
+          callLocation: site,
+          towerName,
+          lat: tower?.lat ?? null,
+          lon: tower?.lon ?? null,
+          bore: tower?.bore ?? '',
+          other: other || '',
+          file: file.name
+        });
+      });
+    }
+
+    for(const file of zainImeiFiles){
+      const parsed = await parseSheetWithHeaders(file, ['DATE','CALLING_NUMBER','CALLED_NUMBER','CALLING_IMEI','CALLED_IMEI','CALLING IMEI','CALLED IMEI']);
+      const subject = detectZainSubject(parsed.metaRows, parsed.data, 'imei', file.name);
+      if(!subject){
+        fileMatches.push({file:file.name, type:'zain_imei', subject:'غير مستخرج', company:'زين'});
+        continue;
+      }
+
+      const p = ensureProfile(subject, 'زين');
+      p.sourceFiles.add(file.name);
+      fileMatches.push({file:file.name, type:'zain_imei', subject, company:'زين'});
+
+      parsed.data.forEach(r=>{
+        const dt = parseMaybeDate(r.DATE);
+        const a = displayPhone(r.CALLING_NUMBER);
+        const b = displayPhone(r.CALLED_NUMBER);
+        const cI = r.CALLING_IMEI || r['CALLING IMEI'];
+        const dI = r.CALLED_IMEI || r['CALLED IMEI'];
+
+        p.records++;
+        addDateSpan(p, dt);
+        addTimeBucket(p, dt);
+
+        if(a === subject){
+          addImei(p, cI);
+          addContact(p, b);
+          addEvent(p, {
+            type:'imei',
+            date: dt,
+            imei: onlyDigits(cI),
+            other: b,
+            file: file.name
+          });
+        }
+        if(b === subject){
+          addImei(p, dI);
+          addContact(p, a);
+          addEvent(p, {
+            type:'imei',
+            date: dt,
+            imei: onlyDigits(dI),
+            other: a,
+            file: file.name
+          });
+        }
+      });
+    }
+
+    for(const file of asiaFiles){
+      const parsed = await parseSheetWithHeaders(file, ['E_REPORT','CALLER_NUMBER','CALLED_NUMBER','CALL_INITIAL_TIME','SITE_NAME','SITE_ID','CHARGED_MOBILE_USER_IMEI','LAT','LONG']);
+      const subject = detectAsiaSubject(parsed.data, file.name);
+      if(!subject){
+        fileMatches.push({file:file.name, type:'asia_cdr', subject:'غير مستخرج', company:'آسيا سيل'});
+        continue;
+      }
+
+      const p = ensureProfile(subject, 'آسيا سيل');
+      p.sourceFiles.add(file.name);
+      fileMatches.push({file:file.name, type:'asia_cdr', subject, company:'آسيا سيل'});
+
+      parsed.data.forEach(r=>{
+        const dt = parseMaybeDate(r.CALL_INITIAL_TIME);
+        const a = displayPhone(r.CALLER_NUMBER);
+        const b = displayPhone(r.CALLED_NUMBER);
+        const site = String(r.SITE_NAME||'').trim();
+        const siteId = normalizeSiteKey(r.SITE_ID);
+        const asiaLat = parseMaybeFloat(r.LAT ?? r.LATITUDE ?? r.SITE_LAT ?? r.SITE_LATITUDE ?? r.CELL_LAT ?? r.Y ?? r.LAT_Y);
+        const asiaLon = parseMaybeFloat(r.LONG ?? r.LON ?? r.LONGITUDE ?? r.SITE_LON ?? r.SITE_LONG ?? r.SITE_LONGITUDE ?? r.CELL_LON ?? r.X ?? r.LON_X);
+        const locValue = [site, siteId].filter(Boolean).join(' | ');
+        const imei = onlyDigits(r.CHARGED_MOBILE_USER_IMEI);
+        const rowLat = getRowLat(r);
+        const rowLon = getRowLon(r);
+
+        p.records++;
+        if(locValue) addLocation(p, locValue);
+        addSiteId(p, siteId);
+        addCallLocation(p, site);
+        if(site) addSiteName(p, site);
+        addDateSpan(p, dt);
+        addTimeBucket(p, dt);
+
+        let other = '';
+        if(a === subject) other = b;
+        else if(b === subject) other = a;
+
+        if(isRealPhone(other) && other !== subject) addContact(p, other);
+        if(a === subject || b === subject) addImei(p, imei);
+
+        addEvent(p, {
+          type:'asia',
+          date: dt,
+          imei,
+          location: locValue,
+          siteId,
+          siteName: site,
+          lat: asiaLat,
+          lon: asiaLon,
+          other: other || '',
+          file: file.name
+        });
+      });
+    }
+
+    renderFileMatches();
+    renderDebugProfiles();
+    recalcLinks();
+    showSuccess(`تم تحليل ${total} ملف/ملفات وبناء ${profiles.size} رقم/ملف شخصي.`);
+  }catch(err){
+    showError(err.message || String(err));
+  }
+}
+
+function intersectionValues(setA, setB){
+  const out = [];
+  if(!setA || !setB) return out;
+  const small = setA.size < setB.size ? setA : setB;
+  const big = setA.size < setB.size ? setB : setA;
+  small.forEach(v=>{ if(big.has(v)) out.push(v); });
+  return out;
+}
+
+function buildPairResults(){
+  const useLocations = document.getElementById('useLocations').checked;
+  const useContacts = document.getElementById('useContacts').checked;
+  const useTime = document.getElementById('useTime').checked;
+  const arr = [...profiles.values()];
+  const pairs = [];
+  for(let i=0;i<arr.length;i++){
+    for(let j=i+1;j<arr.length;j++){
+      const A = arr[i], B = arr[j];
+      const imeiVals = intersectionValues(A.imeis, B.imeis);
+      const locationVals = useLocations ? intersectionValues(A.locations, B.locations) : [];
+      const contactVals = useContacts ? intersectionValues(A.contacts, B.contacts) : [];
+      const timeVals = useTime ? intersectionValues(A.timeBuckets, B.timeBuckets) : [];
+
+      let score = 0;
+      if(imeiVals.length) score += 40 + Math.min(20, (imeiVals.length-1)*10);
+      if(locationVals.length) score += Math.min(20, locationVals.length*3);
+      if(contactVals.length) score += Math.min(20, contactVals.length*2);
+      if(timeVals.length) score += Math.min(20, timeVals.length*2);
+
+      if(score < 20) continue;
+
+      let label = 'ضعيف';
+      if(score >= 80) label = 'قوي جدًا';
+      else if(score >= 50) label = 'قوي';
+      else if(score >= 30) label = 'متوسط';
+
+      pairs.push({
+        a:A.number, b:B.number, score, label,
+        sharedImei: imeiVals.length,
+        sharedLocations: useLocations ? locationVals.length : null,
+        sharedContacts: useContacts ? contactVals.length : null,
+        sharedTime: useTime ? timeVals.length : null,
+        imeiValues: imeiVals,
+        locationValues: locationVals,
+        contactValues: contactVals,
+        timeValues: timeVals
+      });
+    }
+  }
+  pairs.sort((x,y)=>y.score-x.score || x.a.localeCompare(y.a));
+  return pairs;
+}
+
+function getDangerImeiSet(){
+  const threshold = Math.max(2, Number(document.getElementById('dangerImeiThreshold')?.value || 3));
+  const usage = new Map();
+
+  [...profiles.values()].forEach(p=>{
+    p.imeis.forEach(im=>{
+      if(!usage.has(im)) usage.set(im, new Set());
+      usage.get(im).add(p.number);
+    });
+  });
+
+  const danger = new Set();
+  for(const [im, nums] of usage){
+    if(nums.size >= threshold) danger.add(im);
+  }
+  return danger;
+}
+
+
+function countEventsWithCoords(profile){
+  const events = profile?.events || [];
+  return events.filter(ev => ev && ev.lat !== null && ev.lon !== null).length;
+}
+
+function renderFileMatches(){
+  const box = document.getElementById('fileMatches');
+  box.innerHTML = fileMatches.map(f=>`• <b>${f.file}</b> → ${f.company} / ${f.type} / ${f.subject}`).join('<br>') || 'لا توجد ملفات محللة بعد.';
+}
+
+function renderDebugProfiles(){
+  const box = document.getElementById('debugProfiles');
+  const arr = [...profiles.values()].sort((a,b)=>a.number.localeCompare(b.number));
+  box.innerHTML = arr.map(p=>`
+    <div style="margin-bottom:12px">
+      <b>${p.number}</b> — ${p.company}<br>
+      الملفات: ${[...p.sourceFiles].join(' | ')}<br>
+      IMEI: ${[...p.imeis].join(' ، ') || 'لا توجد'}<br>
+      المواقع: ${[...p.locations].slice(0,8).join(' ، ') || 'لا توجد'}<br>
+      Site ID: ${[...p.siteIds].slice(0,8).join(' ، ') || 'لا توجد'}<br>
+      الجهات: ${[...p.contacts].slice(0,10).join(' ، ') || 'لا توجد'}<br>
+      أول ظهور: ${formatDateTime(p.first)}<br>
+      آخر ظهور: ${formatDateTime(p.last)}<br>أحداث بإحداثيات: ${countEventsWithCoords(p)}
+    </div>`).join('<hr>') || 'لا توجد بيانات بعد.';
+}
+
+function renderStats(){
+  const arr = [...profiles.values()];
+  const totalImei = new Set();
+  arr.forEach(p=>p.imeis.forEach(i=>totalImei.add(i)));
+  const dangerSet = getDangerImeiSet();
+
+  document.getElementById('stats').innerHTML = [
+    ['عدد الملفات المرفوعة', fileMatches.length],
+    ['عدد الأرقام المستهدفة', arr.length],
+    ['عدد IMEI الفريدة', totalImei.size],
+    ['عدد روابط الرقم-الرقم', pairResults.length],
+    ['عدد IMEI الخطيرة', dangerSet.size],
+    ['أبراج زين المحملة', zainTowerMap.size]
+  ].map(([a,b])=>`<div class="stat"><div class="label">${a}</div><div class="value">${b}</div></div>`).join('');
+}
+
+function renderNumbersTable(){
+  const tb = document.getElementById('numbersTbody');
+  const arr = [...profiles.values()].sort((a,b)=>b.records-a.records || a.number.localeCompare(b.number));
+  tb.innerHTML = arr.map(p=>`
+    <tr>
+      <td>${p.number}</td>
+      <td>${p.company}</td>
+      <td>${p.sourceFiles.size}</td>
+      <td>${p.records}</td>
+      <td>${p.imeis.size}</td>
+      <td>${sampleValues(p.imeis) || '-'}</td>
+      <td>${p.locations.size}</td>
+      <td>${sampleValues(p.locations) || '-'}</td>
+      <td>${p.contacts.size}</td>
+      <td>${formatDateTime(p.first)}</td>
+      <td>${formatDateTime(p.last)}</td>
+    </tr>`).join('');
+}
+
+function scoreBadge(score){
+  if(score >= 80) return '<span class="badge strong">قوي جدًا</span>';
+  if(score >= 50) return '<span class="badge strong">قوي</span>';
+  if(score >= 30) return '<span class="badge medium">متوسط</span>';
+  return '<span class="badge weak">ضعيف</span>';
+}
+
+function renderLinksTable(){
+  const tb = document.getElementById('linksTbody');
+  tb.innerHTML = pairResults.map(r=>`
+    <tr>
+      <td><button class="secondary" style="padding:6px 10px" onclick="openPairInGraph('${r.a}','${r.b}')">${r.a}</button></td>
+      <td><button class="secondary" style="padding:6px 10px" onclick="openPairInGraph('${r.b}','${r.a}')">${r.b}</button></td>
+      <td>${r.score}/100</td>
+      <td>${scoreBadge(r.score)}</td>
+      <td>${r.sharedImei}</td>
+      <td>${shortJoin(r.imeiValues, 8)}</td>
+      <td>${r.sharedLocations ?? '-'}</td>
+      <td>${shortJoin(r.locationValues, 6)}</td>
+      <td>${r.sharedContacts ?? '-'}</td>
+      <td>${r.sharedTime ?? '-'}</td>
+    </tr>`).join('');
+  renderStats();
+}
+
+function renderDangerImeiTable(){
+  const tb = document.getElementById('dangerImeiTbody');
+  if(!tb) return;
+
+  const usage = new Map();
+  [...profiles.values()].forEach(p=>{
+    p.imeis.forEach(im=>{
+      if(!usage.has(im)) usage.set(im, new Set());
+      usage.get(im).add(p.number);
+    });
+  });
+
+  const threshold = Math.max(2, Number(document.getElementById('dangerImeiThreshold')?.value || 3));
+  const rows = [...usage.entries()]
+    .map(([im, nums])=>({
+      imei: im,
+      numbers: [...nums].sort(),
+      count: nums.size
+    }))
+    .filter(x=>x.count >= threshold)
+    .sort((a,b)=>b.count-a.count || a.imei.localeCompare(b.imei));
+
+  tb.innerHTML = rows.map(r=>{
+    let danger = 'متوسط';
+    if(r.count >= 5) danger = 'عالٍ جدًا';
+    else if(r.count >= 4) danger = 'عالٍ';
+    return `
+      <tr>
+        <td>${r.imei}</td>
+        <td>${r.count}</td>
+        <td>${r.numbers.join(' | ')}</td>
+        <td><span class="badge danger">${danger}</span></td>
+      </tr>
+    `;
+  }).join('') || '<tr><td colspan="4">لا توجد IMEI خطيرة حسب العتبة الحالية.</td></tr>';
+}
+
+function getNodeEntityData(nodeId){
+  if(!nodeId) return null;
+  if(nodeId.startsWith('num:')){
+    const num = nodeId.slice(4);
+    const p = profiles.get(num);
+    if(!p) return null;
+    return {
+      type:'رقم هاتف',
+      title:num,
+      files:[...p.sourceFiles],
+      imeis:[...p.imeis],
+      locations:[...p.locations].slice(0,10),
+      contacts:[...p.contacts].slice(0,15),
+      first:p.first,
+      last:p.last,
+      towerEvents:(p.events || []).filter(e=>e.siteId || e.towerName || (e.lat != null && e.lon != null)).slice(0,5)
+    };
+  }
+  if(nodeId.startsWith('imei:')){
+    const imei = nodeId.slice(5).replace(/^⚠\s*/,'');
+    const nums = [...profiles.values()].filter(p=>p.imeis.has(imei)).map(p=>p.number);
+    const files = [...profiles.values()].filter(p=>p.imeis.has(imei)).flatMap(p=>[...p.sourceFiles]);
+    return {
+      type:'IMEI',
+      title:imei,
+      files:[...new Set(files)],
+      numbers:nums
+    };
+  }
+  if(nodeId.startsWith('loc:')){
+    const loc = nodeId.slice(4);
+    const nums = [...profiles.values()].filter(p=>p.locations.has(loc)).map(p=>p.number);
+    const files = [...profiles.values()].filter(p=>p.locations.has(loc)).flatMap(p=>[...p.sourceFiles]);
+    return {
+      type:'موقع',
+      title:loc,
+      files:[...new Set(files)],
+      numbers:nums
+    };
+  }
+  return null;
+}
+
+function renderNodeDetails(nodeId){
+  selectedGraphNodeId = nodeId || null;
+  const box = document.getElementById('graphNodeDetails');
+  if(!box) return;
+  const data = getNodeEntityData(nodeId);
+  if(!data){
+    box.innerHTML = '<div class="small">اضغط على أي عقدة في الرسم الحر أو الهيكلي لإظهار تفاصيلها هنا.</div>';
+    return;
+  }
+  let extra = '';
+  if(data.type === 'رقم هاتف'){
+    extra = `
+      <div class="value-list"><b>أول ظهور:</b> ${formatDateTime(data.first)}</div>
+      <div class="value-list"><b>آخر ظهور:</b> ${formatDateTime(data.last)}</div>
+      <div class="value-list"><b>IMEI:</b> ${data.imeis.length ? data.imeis.join(' ، ') : 'لا توجد'}</div>
+      <div class="value-list"><b>المواقع:</b> ${data.locations.length ? data.locations.join(' ، ') : 'لا توجد'}</div>
+      <div class="value-list"><b>الجهات:</b> ${data.contacts.length ? data.contacts.join(' ، ') : 'لا توجد'}</div>
+      <div class="value-list"><b>عينات أبراج/إحداثيات:</b><br>${data.towerEvents.length ? data.towerEvents.map(ev=>formatTowerSample(ev)).join('<hr>') : 'لا توجد'}</div>
+    `;
+  } else {
+    extra = `<div class="value-list"><b>الأرقام المرتبطة:</b> ${data.numbers && data.numbers.length ? data.numbers.join(' ، ') : 'لا توجد'}</div>`;
+  }
+  box.innerHTML = `
+    <div><b>النوع:</b> ${data.type}</div>
+    <div><b>القيمة:</b> ${data.title}</div>
+    <div class="value-list"><b>الملفات المرتبطة:</b> ${data.files && data.files.length ? data.files.join(' | ') : 'لا توجد'}</div>
+    ${extra}
+  `;
+}
+
+function focusGraphNode(nodeId){
+  selectedGraphNodeId = nodeId;
+  renderNodeDetails(nodeId);
+  if(freeNetwork){
+    try{
+      freeNetwork.selectNodes([nodeId]);
+      freeNetwork.focus(nodeId, {scale:1.2, animation:true});
+    }catch(e){}
+  }
+}
+
+function openPairInGraph(a, b){
+  const filterInput = document.getElementById('numberFilter');
+  if(filterInput) filterInput.value = a;
+  renderEntityGraph();
+  setTimeout(()=>focusGraphNode('num:' + a), 120);
+}
+
+function togglePinSelectedNode(){
+  if(!selectedGraphNodeId || !freeNetwork) return;
+  const nodeData = freeNetwork.body.data.nodes.get(selectedGraphNodeId);
+  if(!nodeData) return;
+  const currentlyFixed = !!(nodeData.fixed && (nodeData.fixed.x || nodeData.fixed.y));
+  freeNetwork.body.data.nodes.update({
+    id:selectedGraphNodeId,
+    fixed: currentlyFixed ? {x:false,y:false} : {x:true,y:true}
+  });
+  if(currentlyFixed) pinnedNodes.delete(selectedGraphNodeId);
+  else pinnedNodes.add(selectedGraphNodeId);
+  renderNodeDetails(selectedGraphNodeId);
+}
+
+function buildEntityGraphData(){
+  const numberFilter = displayPhone(document.getElementById('numberFilter').value || '');
+  const showImei = document.getElementById('useImei').checked;
+  const showLocations = document.getElementById('useLocations').checked;
+  const showNumberLinks = document.getElementById('showNumberLinks').checked;
+  const imeiLimit = Number(document.getElementById('imeiLimit').value || 20);
+  const locationLimit = Number(document.getElementById('locationLimit').value || 20);
+
+  const visiblePairs = pairResults.filter(pr => !numberFilter || pr.a === numberFilter || pr.b === numberFilter);
+  const visibleNumsSet = new Set();
+  visiblePairs.forEach(pr => { visibleNumsSet.add(pr.a); visibleNumsSet.add(pr.b); });
+
+  const profs = [...profiles.values()].filter(p=>{
+    if(!numberFilter) return true;
+    return p.number===numberFilter || visibleNumsSet.has(p.number);
+  });
+
+  const imeiUsage = new Map();
+  const locationUsage = new Map();
+
+  profs.forEach(p=>{
+    [...p.imeis].forEach(im=>{
+      if(!imeiUsage.has(im)) imeiUsage.set(im, []);
+      imeiUsage.get(im).push(p.number);
+    });
+    [...p.locations].forEach(loc=>{
+      if(!locationUsage.has(loc)) locationUsage.set(loc, []);
+      locationUsage.get(loc).push(p.number);
+    });
+  });
+
+  let imeiEntities = [...imeiUsage.entries()].filter(([im, nums])=>nums.length >= 1);
+  imeiEntities.sort((a,b)=>b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  imeiEntities = imeiEntities.slice(0, imeiLimit);
+
+  let locationEntities = [...locationUsage.entries()].filter(([loc, nums])=>nums.length >= 2);
+  locationEntities.sort((a,b)=>b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  locationEntities = locationEntities.slice(0, locationLimit);
+
+  return {profs, visiblePairs, showImei, showLocations, showNumberLinks, imeiEntities, locationEntities};
+}
+
+function destroyFreeNetwork(){
+  if(freeNetwork){
+    try{ freeNetwork.destroy(); }catch(e){}
+    freeNetwork = null;
+  }
+}
+
+function renderEntityGraphSvg(){
+  const container = document.getElementById('entityGraph');
+  const {profs, visiblePairs, showImei, showLocations, showNumberLinks, imeiEntities, locationEntities} = buildEntityGraphData();
+  const dangerSet = getDangerImeiSet();
+
+  if(!profs.length){
+    destroyFreeNetwork();
+    container.classList.remove('free-mode');
+    container.innerHTML = '<div class="small" style="padding:14px">لا توجد بيانات للرسم.</div>';
+    return;
+  }
+
+  const palette = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#14b8a6','#f97316','#84cc16','#06b6d4','#a855f7','#e11d48'];
+
+  const numberNodes = profs.map(p=>({id:'num:'+p.number, label:p.number, type:'number'}));
+  const width = Math.max(container.clientWidth || 980, 980);
+  const colW = width / 3;
+  const leftX = colW/2;
+  const midX = colW + colW/2;
+  const rightX = colW*2 + colW/2;
+  const height = Math.max(760, Math.max(numberNodes.length, imeiEntities.length, locationEntities.length) * 110 + 160);
+
+  function yPos(idx, total){ return 90 + idx * ((height - 180) / Math.max(total-1,1)); }
+
+  let svg = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="max-width:100%;height:auto;display:block">`;
+
+  const numPos = {};
+  numberNodes.forEach((n, idx)=>{ numPos[n.id] = {x:leftX, y:yPos(idx, numberNodes.length)}; });
+
+  const imeiPos = {};
+  imeiEntities.forEach(([im], idx)=>{ imeiPos[im] = {x:midX, y:yPos(idx, imeiEntities.length)}; });
+
+  const locPos = {};
+  locationEntities.forEach(([loc], idx)=>{ locPos[loc] = {x:rightX, y:yPos(idx, locationEntities.length)}; });
+
+  const imeiColor = {};
+  imeiEntities.forEach(([im], idx)=> imeiColor[im] = dangerSet.has(im) ? '#dc2626' : palette[idx % palette.length]);
+  const locColor = {};
+  locationEntities.forEach(([loc], idx)=> locColor[loc] = palette[(idx+4) % palette.length]);
+
+  if(showNumberLinks){
+    visiblePairs.forEach(pr=>{
+      const a = numPos['num:'+pr.a], b = numPos['num:'+pr.b];
+      if(!a || !b) return;
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      svg += `<line x1="${a.x+70}" y1="${a.y-8}" x2="${b.x+70}" y2="${b.y-8}" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4"/>`;
+      svg += `<rect x="${mx-34}" y="${my-23}" width="68" height="20" rx="8" fill="#ffffff" stroke="#d1d5db" />`;
+      svg += `<text x="${mx}" y="${my-9}" text-anchor="middle" font-size="11" fill="#374151">${pr.score}/100</text>`;
+    });
+  }
+
+  if(showImei){
+    imeiEntities.forEach(([im, nums])=>{
+      nums.forEach(num=>{
+        const a = numPos['num:'+num], b = imeiPos[im];
+        if(!a || !b) return;
+        svg += `<line x1="${a.x+70}" y1="${a.y}" x2="${b.x-90}" y2="${b.y}" stroke="${imeiColor[im]}" stroke-width="3"/>`;
+      });
+    });
+  }
+
+  if(showLocations){
+    locationEntities.forEach(([loc, nums])=>{
+      nums.forEach(num=>{
+        const a = numPos['num:'+num], b = locPos[loc];
+        if(!a || !b) return;
+        svg += `<line x1="${a.x+70}" y1="${a.y+10}" x2="${b.x-110}" y2="${b.y}" stroke="${locColor[loc]}" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+      });
+    });
+  }
+
+  numberNodes.forEach(n=>{
+    const p = numPos[n.id];
+    svg += `<rect x="${p.x-70}" y="${p.y-22}" width="140" height="44" rx="10" fill="#dcfce7" stroke="#047857" stroke-width="2"/>`;
+    svg += `<text x="${p.x}" y="${p.y+5}" text-anchor="middle" font-size="14" fill="#111827">${n.label}</text>`;
+  });
+
+  if(showImei){
+    imeiEntities.forEach(([im])=>{
+      const p = imeiPos[im];
+      const color = imeiColor[im];
+      const label = dangerSet.has(im) ? `⚠ ${im}` : im;
+      const fill = dangerSet.has(im) ? '#fee2e2' : `${color}22`;
+      svg += `<rect x="${p.x-90}" y="${p.y-22}" width="180" height="44" rx="10" fill="${fill}" stroke="${color}" stroke-width="2.5"/>`;
+      svg += `<text x="${p.x}" y="${p.y+5}" text-anchor="middle" font-size="12" fill="#111827">${label}</text>`;
+    });
+  }
+
+  if(showLocations){
+    locationEntities.forEach(([loc])=>{
+      const p = locPos[loc];
+      const txt = String(loc).length > 26 ? String(loc).slice(0,26)+'…' : String(loc);
+      const color = locColor[loc];
+      svg += `<rect x="${p.x-110}" y="${p.y-22}" width="220" height="44" rx="10" fill="${color}22" stroke="${color}" stroke-width="2"/>`;
+      svg += `<text x="${p.x}" y="${p.y+5}" text-anchor="middle" font-size="11" fill="#111827">${txt}</text>`;
+    });
+  }
+
+  svg += `</svg>`;
+  destroyFreeNetwork();
+  container.classList.remove('free-mode');
+  container.innerHTML = svg + `<div class="graph-toolbar-note">الرسم الثابت: منظم وواضح. IMEI الخطيرة تظهر باللون الأحمر.</div>`;
+}
+
+function buildVisNodesAndEdges(){
+  const {profs, visiblePairs, showImei, showLocations, showNumberLinks, imeiEntities, locationEntities} = buildEntityGraphData();
+  const palette = ['#ef4444','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ec4899','#14b8a6','#f97316','#84cc16','#06b6d4','#a855f7','#e11d48'];
+  const dangerSet = getDangerImeiSet();
+
+  const nodes = [];
+  const edges = [];
+  const imeiColor = {};
+  imeiEntities.forEach(([im], idx)=> imeiColor[im] = dangerSet.has(im) ? '#dc2626' : palette[idx % palette.length]);
+  const locColor = {};
+  locationEntities.forEach(([loc], idx)=> locColor[loc] = palette[(idx+4) % palette.length]);
+
+  profs.forEach((p)=>{
+    nodes.push({
+      id:'num:'+p.number,
+      label:p.number,
+      shape:'dot',
+      size:22,
+      color:{background:'#10b981', border:'#047857'},
+      font:{face:'Tahoma', size:16, color:'#111827'},
+      borderWidth:2,
+      level: 1,
+      fixed: pinnedNodes.has('num:'+p.number) ? {x:true,y:true} : {x:false,y:false}
+    });
+  });
+
+  if(showImei){
+    imeiEntities.forEach(([im, nums])=>{
+      const color = imeiColor[im];
+      const isDanger = dangerSet.has(im);
+      nodes.push({
+        id:'imei:'+im,
+        label:isDanger ? `⚠ ${im}` : im,
+        shape:'box',
+        color:isDanger ? {background:'#fee2e2', border:'#dc2626'} : {background:color+'22', border:color},
+        font:{face:'Tahoma', size:13, color:'#111827'},
+        margin:10,
+        level: 2,
+        fixed: pinnedNodes.has('imei:'+im) ? {x:true,y:true} : {x:false,y:false}
+      });
+      nums.forEach(num=>{
+        edges.push({
+          from:'num:'+num,
+          to:'imei:'+im,
+          color:{color},
+          width:isDanger ? 3.5 : 3,
+          smooth:{type:'dynamic'}
+        });
+      });
+    });
+  }
+
+  if(showLocations){
+    locationEntities.forEach(([loc, nums])=>{
+      const color = locColor[loc];
+      const txt = String(loc).length > 28 ? String(loc).slice(0,28)+'…' : String(loc);
+      nodes.push({
+        id:'loc:'+loc,
+        label:txt,
+        shape:'diamond',
+        color:{background:color+'22', border:color},
+        font:{face:'Tahoma', size:12, color:'#111827'},
+        margin:10,
+        level: 3,
+        fixed: pinnedNodes.has('loc:'+loc) ? {x:true,y:true} : {x:false,y:false}
+      });
+      nums.forEach(num=>{
+        edges.push({
+          from:'num:'+num,
+          to:'loc:'+loc,
+          color:{color, highlight:color},
+          width:2,
+          dashes:true,
+          smooth:{type:'dynamic'}
+        });
+      });
+    });
+  }
+
+  if(showNumberLinks){
+    visiblePairs.forEach(pr=>{
+      edges.push({
+        from:'num:'+pr.a,
+        to:'num:'+pr.b,
+        label:`${pr.score}/100`,
+        color:{color:'#6b7280'},
+        dashes:true,
+        width:2,
+        font:{align:'top', face:'Tahoma', size:12, color:'#374151'},
+        smooth:{type:'dynamic'}
+      });
+    });
+  }
+  return {nodes, edges};
+}
+
+function renderEntityGraphFree(){
+  const container = document.getElementById('entityGraph');
+  const {profs} = buildEntityGraphData();
+
+  if(!profs.length){
+    destroyFreeNetwork();
+    container.classList.remove('free-mode');
+    container.innerHTML = '<div class="small" style="padding:14px">لا توجد بيانات للرسم.</div>';
+    return;
+  }
+
+  const dataObj = buildVisNodesAndEdges();
+  destroyFreeNetwork();
+  container.classList.add('free-mode');
+  container.innerHTML = '';
+
+  const data = {
+    nodes: new vis.DataSet(dataObj.nodes),
+    edges: new vis.DataSet(dataObj.edges)
+  };
+  const options = {
+    autoResize:true,
+    height:'680px',
+    physics:{
+      enabled:true,
+      barnesHut:{
+        gravitationalConstant:-7000,
+        springLength:180,
+        springConstant:0.02,
+        damping:0.2
+      },
+      stabilization:{iterations:250}
+    },
+    interaction:{
+      hover:true,
+      navigationButtons:true,
+      keyboard:true,
+      multiselect:true,
+      dragNodes:true,
+      dragView:true,
+      zoomView:true
+    },
+    layout:{improvedLayout:true},
+    edges:{smooth:true},
+    nodes:{shadow:false}
+  };
+  freeNetwork = new vis.Network(container, data, options);
+  freeNetwork.on('click', function(params){
+    if(params.nodes && params.nodes.length){
+      renderNodeDetails(params.nodes[0]);
+    }
+  });
+  container.insertAdjacentHTML('beforeend', '<div class="graph-toolbar-note">الرسم الحر: يمكنك سحب العقد وتحريك الشبكة والتكبير. IMEI الخطيرة تظهر بالأحمر.</div>');
+}
+
+function renderEntityGraphHier(){
+  const container = document.getElementById('entityGraph');
+  const {profs} = buildEntityGraphData();
+
+  if(!profs.length){
+    destroyFreeNetwork();
+    container.classList.remove('free-mode');
+    container.innerHTML = '<div class="small" style="padding:14px">لا توجد بيانات للرسم.</div>';
+    return;
+  }
+
+  const dataObj = buildVisNodesAndEdges();
+  destroyFreeNetwork();
+  container.classList.add('free-mode');
+  container.innerHTML = '';
+
+  const data = {
+    nodes: new vis.DataSet(dataObj.nodes),
+    edges: new vis.DataSet(dataObj.edges)
+  };
+  const options = {
+    autoResize:true,
+    height:'680px',
+    physics:{enabled:false},
+    interaction:{
+      hover:true,
+      navigationButtons:true,
+      keyboard:true,
+      multiselect:true,
+      dragNodes:true,
+      dragView:true,
+      zoomView:true
+    },
+    layout:{
+      hierarchical:{
+        enabled:true,
+        direction:'LR',
+        sortMethod:'directed',
+        nodeSpacing:180,
+        levelSeparation:220
+      }
+    },
+    edges:{smooth:false},
+    nodes:{shadow:false}
+  };
+  freeNetwork = new vis.Network(container, data, options);
+  freeNetwork.on('click', function(params){
+    if(params.nodes && params.nodes.length){
+      renderNodeDetails(params.nodes[0]);
+    }
+  });
+  container.insertAdjacentHTML('beforeend', '<div class="graph-toolbar-note">الرسم الهيكلي: الأرقام ← IMEI ← المواقع بترتيب هرمي منظم.</div>');
+}
+
+function renderEntityGraph(){
+  const mode = document.getElementById('graphMode')?.value || 'svg';
+  if(mode === 'free') renderEntityGraphFree();
+  else if(mode === 'hier') renderEntityGraphHier();
+  else renderEntityGraphSvg();
+}
+
+
+function getEventLocationKey(ev){
+  const type = String(ev?.type || '').toLowerCase();
+  const siteId = normalizeSiteKey(ev?.siteId || '');
+  if(siteId) return `id:${siteId}`;
+
+  if(type.includes('zain')){
+    const loc = normalizeLocationText(ev?.callLocation || ev?.towerName || ev?.location || '');
+    if(loc) return `zain:${loc}`;
+  }
+
+  if(type.includes('asia')){
+    const loc = normalizeLocationText(ev?.siteName || ev?.location || '');
+    if(loc) return `asia:${loc}`;
+  }
+
+  const loc = normalizeLocationText(ev?.location || '');
+  return loc ? `txt:${loc}` : '';
+}
+
+function getEventLocationLabel(ev){
+  if(ev?.siteId && ev?.siteName) return `${ev.siteName} | ${ev.siteId}`;
+  if(ev?.siteId && ev?.callLocation) return `${ev.callLocation} | ${ev.siteId}`;
+  if(ev?.siteId && ev?.towerName) return `${ev.towerName} | ${ev.siteId}`;
+  return ev?.siteName || ev?.callLocation || ev?.towerName || ev?.location || ev?.siteId || '-';
+}
+
+function findLocationTimeMatches(){
+  const locationFilter = normalizeLocationText(document.getElementById('locationMatchFilter')?.value || '');
+  const windowMin = Math.max(1, Number(document.getElementById('timeWindowMin')?.value || 30));
+  const windowMs = windowMin * 60 * 1000;
+  const arr = [...profiles.values()];
+  const out = [];
+
+  for(let i=0;i<arr.length;i++){
+    for(let j=i+1;j<arr.length;j++){
+      const A = arr[i];
+      const B = arr[j];
+      let matches = [];
+
+      A.events.forEach(e1=>{
+        if(!e1.date) return;
+        const key1 = getEventLocationKey(e1);
+        const label1 = getEventLocationLabel(e1);
+        if(!key1) return;
+        const labelNorm1 = normalizeLocationText(label1);
+        if(locationFilter && !labelNorm1.includes(locationFilter) && !key1.includes(locationFilter)) return;
+
+        B.events.forEach(e2=>{
+          if(!e2.date) return;
+          const key2 = getEventLocationKey(e2);
+          if(!key2) return;
+          if(key1 !== key2) return;
+
+          const diff = Math.abs(e1.date - e2.date);
+          if(diff <= windowMs){
+            matches.push({
+              location: label1,
+              dateA: e1.date,
+              dateB: e2.date,
+              diffMin: Math.round(diff / 60000)
+            });
+          }
+        });
+      });
+
+      if(matches.length){
+        out.push({
+          a: A.number,
+          b: B.number,
+          count: matches.length,
+          samples: matches.slice(0,5)
+        });
+      }
+    }
+  }
+
+  out.sort((x,y)=>y.count-x.count || x.a.localeCompare(y.a));
+  return out;
+}
+
+function renderLocationTimeMatches(){
+  const tb = document.getElementById('locationTimeTbody');
+  if(!tb) return;
+
+  const rows = findLocationTimeMatches();
+
+  tb.innerHTML = rows.map(r=>`
+    <tr>
+      <td>${r.a}</td>
+      <td>${r.b}</td>
+      <td>${r.count}</td>
+      <td>${r.samples.map(s =>
+        `${s.location}<br>${formatDateTime(s.dateA)} ↔ ${formatDateTime(s.dateB)} (${s.diffMin} د)`
+      ).join('<hr>')}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="4">لا توجد مطابقات حسب الفلتر الحالي.</td></tr>';
+}
+
+function computeTimeDiffStatsWithTarget(targetEvents, candidateEvents){
+  const diffs = [];
+
+  candidateEvents.forEach(ev=>{
+    targetEvents.forEach(tg=>{
+      if(!ev.date || !tg.date) return;
+
+      const locA = normalizeLocationText(ev.location || '');
+      const locB = normalizeLocationText(tg.location || '');
+      if(!locA || !locB) return;
+      if(locA !== locB) return;
+
+      const diffMin = Math.round(Math.abs(ev.date - tg.date) / 60000);
+      diffs.push(diffMin);
+    });
+  });
+
+  if(!diffs.length){
+    return {
+      minDiff: null,
+      avgDiff: null
+    };
+  }
+
+  const minDiff = Math.min(...diffs);
+  const avgDiff = Math.round(diffs.reduce((a,b)=>a+b,0) / diffs.length);
+
+  return { minDiff, avgDiff };
+}
+
+function searchEventMatchesFilters(ev, siteIdFilter, locText, companyFilter){
+  if(!ev || !ev.date) return false;
+
+  if(companyFilter){
+    if(companyFilter === 'زين' && ev.type !== 'cdr' && ev.type !== 'imei') return false;
+    if(companyFilter === 'آسيا سيل' && ev.type !== 'asia') return false;
+  }
+
+  if(siteIdFilter){
+    const evSiteId = normalizeSiteKey(ev.siteId || '');
+    if(evSiteId !== siteIdFilter) return false;
+  }
+
+  if(locText){
+    let searchBase = '';
+    if(companyFilter === 'زين'){
+      searchBase = normalizeLocationText(ev.callLocation || ev.location || '');
+    } else if(companyFilter === 'آسيا سيل'){
+      searchBase = normalizeLocationText(ev.siteName || ev.location || '');
+    } else {
+      searchBase = normalizeLocationText(ev.callLocation || ev.siteName || ev.location || '');
+    }
+    if(!searchBase.includes(locText)) return false;
+  }
+
+  return true;
+}
+
+
+function searchNumbersInLocationWindow(){
+  const companyFilter = String(document.getElementById('searchCompany')?.value || '').trim();
+  const siteIdFilter = normalizeSiteKey(document.getElementById('searchSiteId')?.value || '');
+  const locText = normalizeLocationText(document.getElementById('searchLocationText')?.value || '');
+  const fromDt = parseDateTimeLocalValue(document.getElementById('searchTimeFrom')?.value || '');
+  const toDt = parseDateTimeLocalValue(document.getElementById('searchTimeTo')?.value || '');
+  const targetNum = displayPhone(document.getElementById('searchTargetNumber')?.value || '');
+  const onlyWithTarget = document.getElementById('searchOnlyWithTarget')?.checked;
+
+  if(!siteIdFilter && !locText){
+    showError('يرجى إدخال Site ID أو اسم الموقع/المنطقة على الأقل.');
+    return [];
+  }
+
+  if(!fromDt || !toDt){
+    showError('يرجى تحديد وقت البداية ووقت النهاية.');
+    return [];
+  }
+
+  if(toDt < fromDt){
+    showError('وقت النهاية يجب أن يكون بعد وقت البداية.');
+    return [];
+  }
+
+  let targetEvents = [];
+
+  if(onlyWithTarget){
+    if(!targetNum || !profiles.has(targetNum)){
+      showError('عند تفعيل خيار "أظهر فقط من كان مع رقم الهدف" يجب إدخال رقم هدف صحيح موجود في النتائج.');
+      return [];
+    }
+
+    const targetProfile = profiles.get(targetNum);
+    if(companyFilter && targetProfile.company !== companyFilter){
+      showWarn('رقم الهدف لا ينتمي إلى الشركة المختارة.');
+      return [];
+    }
+
+    targetEvents = (targetProfile.events || []).filter(ev=>{
+      if(!ev.date) return false;
+      if(ev.date < fromDt || ev.date > toDt) return false;
+      return searchEventMatchesFilters(ev, siteIdFilter, locText, companyFilter);
+    });
+
+    if(!targetEvents.length){
+      showWarn('رقم الهدف لم يظهر ضمن شروط البحث المحددة.');
+      return [];
+    }
+  }
+
+  const results = [];
+
+  [...profiles.values()].forEach(p=>{
+    if(companyFilter && p.company !== companyFilter) return;
+    if(onlyWithTarget && p.number === targetNum) return;
+
+    const matchedEvents = (p.events || []).filter(ev=>{
+      if(!ev.date) return false;
+      if(ev.date < fromDt || ev.date > toDt) return false;
+      return searchEventMatchesFilters(ev, siteIdFilter, locText, companyFilter);
+    });
+
+    if(matchedEvents.length){
+      matchedEvents.sort((a,b)=>a.date-b.date);
+
+      let minDiff = null;
+      let avgDiff = null;
+
+      if(onlyWithTarget){
+        const stats = computeTimeDiffStatsWithTarget(targetEvents, matchedEvents);
+        minDiff = stats.minDiff;
+        avgDiff = stats.avgDiff;
+        if(minDiff === null) return;
+      }
+
+      results.push({
+        number: p.number,
+        company: p.company,
+        count: matchedEvents.length,
+        first: matchedEvents[0].date,
+        last: matchedEvents[matchedEvents.length-1].date,
+        samples: matchedEvents.slice(0,5),
+        minDiff,
+        avgDiff
+      });
+    }
+  });
+
+  if(onlyWithTarget){
+    results.sort((a,b)=>{
+      if(a.minDiff !== b.minDiff) return a.minDiff - b.minDiff;
+      if(b.count !== a.count) return b.count - a.count;
+      return a.number.localeCompare(b.number);
+    });
+  } else {
+    results.sort((a,b)=>b.count-a.count || a.number.localeCompare(b.number));
+  }
+
+  return results;
+}
+
+function renderLocationWindowSearch(){
+  const tb = document.getElementById('locationWindowTbody');
+  if(!tb) return;
+  clearMessages();
+
+  const onlyWithTarget = document.getElementById('searchOnlyWithTarget')?.checked;
+  const rows = searchNumbersInLocationWindow();
+
+  tb.innerHTML = rows.map(r=>`
+    <tr>
+      <td>${r.number}</td>
+      <td>${r.company}</td>
+      <td>${r.count}</td>
+      <td>${onlyWithTarget ? (r.minDiff !== null ? r.minDiff + ' د' : '-') : '-'}</td>
+      <td>${onlyWithTarget ? (r.avgDiff !== null ? r.avgDiff + ' د' : '-') : '-'}</td>
+      <td>${formatDateTime(r.first)}</td>
+      <td>${formatDateTime(r.last)}</td>
+      <td>
+        ${r.samples.map(s => `
+          ${formatDateTime(s.date)}
+          <br>${formatTowerSample(s)}
+        `).join('<hr>')}
+      </td>
+    </tr>
+  `).join('') || `<tr><td colspan="9">لا توجد نتائج ضمن شروط البحث الحالية.</td></tr>`;
+}
+
+
+function haversineMeters(lat1, lon1, lat2, lon2){
+  if([lat1, lon1, lat2, lon2].some(v => v === null || v === undefined || isNaN(v))) return null;
+  const R = 6371000;
+  const toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat/2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2) ** 2;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return Math.round(R * c);
+}
+
+function safePercent(shared, totalA, totalB){
+  const base = Math.max(Math.min(totalA, totalB), 1);
+  return Math.round((shared / base) * 100);
+}
+
+function getZainSiteIntersectionRows(){
+  const zainProfiles = [...profiles.values()].filter(p => p.company === 'زين');
+  const rows = [];
+
+  for(let i=0;i<zainProfiles.length;i++){
+    for(let j=i+1;j<zainProfiles.length;j++){
+      const A = zainProfiles[i];
+      const B = zainProfiles[j];
+
+      const sharedSiteIds = intersectionValues(A.siteIds || new Set(), B.siteIds || new Set()).sort();
+      const sharedLocs = intersectionValues(A.callLocations || new Set(), B.callLocations || new Set()).sort();
+
+      const sharedEvents = [];
+      const windowMin = Math.max(1, Number(document.getElementById('timeWindowMin')?.value || 30));
+      const windowMs = windowMin * 60 * 1000;
+      (A.events || []).filter(ev => ev.type === 'cdr').forEach(e1 => {
+        (B.events || []).filter(ev => ev.type === 'cdr').forEach(e2 => {
+          const sameSite = e1.siteId && e2.siteId && normalizeSiteKey(e1.siteId) === normalizeSiteKey(e2.siteId);
+          const sameLoc = normalizeLooseText(e1.callLocation || '') && normalizeLooseText(e1.callLocation || '') === normalizeLooseText(e2.callLocation || '');
+          if(!(sameSite || sameLoc)) return;
+          if(!e1.date || !e2.date) return;
+          const diff = Math.abs(e1.date - e2.date);
+          if(diff > windowMs) return;
+          sharedEvents.push({
+            siteId: normalizeSiteKey(e1.siteId || e2.siteId),
+            callLocation: e1.callLocation || e2.callLocation || '',
+            towerName: e1.towerName || e2.towerName || '',
+            aTime: e1.date,
+            bTime: e2.date,
+            diffMin: Math.round(diff / 60000),
+            aLat: e1.lat ?? null,
+            aLon: e1.lon ?? null,
+            bLat: e2.lat ?? null,
+            bLon: e2.lon ?? null,
+            aLabel: A.number,
+            bLabel: B.number
+          });
+        });
+      });
+
+      rows.push({
+        a: A.number,
+        b: B.number,
+        sharedSiteIdCount: sharedSiteIds.length,
+        sharedSiteIds,
+        sharedSitePercent: safePercent(sharedSiteIds.length, (A.siteIds || new Set()).size, (B.siteIds || new Set()).size),
+        sharedLocCount: sharedLocs.length,
+        sharedLocs,
+        sharedLocPercent: safePercent(sharedLocs.length, (A.callLocations || new Set()).size, (B.callLocations || new Set()).size),
+        sharedEventCount: sharedEvents.length,
+        sharedEvents: sharedEvents.slice(0, 20)
+      });
+    }
+  }
+
+  rows.sort((x,y)=>{
+    if(y.sharedSiteIdCount !== x.sharedSiteIdCount) return y.sharedSiteIdCount - x.sharedSiteIdCount;
+    if(y.sharedLocCount !== x.sharedLocCount) return y.sharedLocCount - x.sharedLocCount;
+    if(y.sharedEventCount !== x.sharedEventCount) return y.sharedEventCount - x.sharedEventCount;
+    return x.a.localeCompare(y.a);
+  });
+
+  return rows;
+}
+
+function renderZainIntersectDetails(row){
+  __currentZainRow = row;
+  const box = document.getElementById('zainIntersectDetails');
+  if(!box) return;
+  if(!row){
+    box.innerHTML = '<div class="small">اضغط زر "عرض" لإظهار الأحداث المشتركة بين أي زوج من أرقام زين.</div>';
+    return;
+  }
+  const mapButtons = row.sharedEvents.filter(ev => ev.aLat !== null && ev.aLon !== null && ev.bLat !== null && ev.bLon !== null)
+    .slice(0,5)
+    .map((ev, idx) => `<button class="secondary" style="padding:6px 10px" onclick="renderZainMapEvent(window.__zainIntersectRows.find(x => x.a==='${'${row.a}'}' && x.b==='${'${row.b}'}') || row, ${idx})">خريطة ${idx+1}</button>`)
+    .join(' ');
+  box.innerHTML = `
+    <div><b>الرقم A:</b> ${row.a}</div>
+    <div><b>الرقم B:</b> ${row.b}</div>
+    <div><b>Site ID مشتركة:</b> ${row.sharedSiteIdCount} (${row.sharedSitePercent}%)</div>
+    <div><b>Call Location مشتركة:</b> ${row.sharedLocCount} (${row.sharedLocPercent}%)</div>
+    <div><b>الأحداث المشتركة ضمن النافذة الزمنية:</b> ${row.sharedEventCount}</div>
+    ${mapButtons ? `<div class="map-mini-actions">${mapButtons}</div>` : '<div class="small" style="margin-top:8px">لا توجد إحداثيات كافية لرسم زين↔زين على الخريطة.</div>'}
+    <div class="value-list" style="margin-top:8px">${row.sharedEvents.length ? row.sharedEvents.map(ev => `${ev.callLocation || '-'} | ${ev.siteId || '-'}${ev.towerName ? ' | ' + ev.towerName : ''}<br>${formatDateTime(ev.aTime)} ↔ ${formatDateTime(ev.bTime)} (${ev.diffMin} د)`).join('<hr>') : 'لا توجد أحداث مشتركة ضمن النافذة الزمنية الحالية.'}</div>
+  `;
+}
+
+function renderZainSiteIntersectionTable(){
+  const tb = document.getElementById('zainSiteIntersectTbody');
+  if(!tb) return;
+
+  const rows = getZainSiteIntersectionRows();
+  if(!rows.length){
+    tb.innerHTML = '<tr><td colspan="9">لا توجد أرقام زين كافية للفحص.</td></tr>';
+    renderZainIntersectDetails(null);
+    return;
+  }
+
+  window.__zainIntersectRows = rows;
+  tb.innerHTML = rows.map((r, idx)=>`
+    <tr>
+      <td>${r.a}</td>
+      <td>${r.b}</td>
+      <td>${r.sharedSiteIdCount}</td>
+      <td>${r.sharedSitePercent}%</td>
+      <td>${shortJoin(r.sharedSiteIds, 8)}</td>
+      <td>${r.sharedLocCount}</td>
+      <td>${r.sharedLocPercent}%</td>
+      <td>${shortJoin(r.sharedLocs.map(v => v), 6)}</td>
+      <td><button class="secondary" style="padding:6px 10px" onclick="renderZainIntersectDetails(window.__zainIntersectRows[${idx}])">عرض</button></td>
+    </tr>
+  `).join('');
+  renderZainIntersectDetails(rows[0]);
+}
+
+function getAsiaSiteIntersectionRows(){
+  const asiaProfiles = [...profiles.values()].filter(p => p.company === 'آسيا سيل');
+  const rows = [];
+  for(let i=0;i<asiaProfiles.length;i++){
+    for(let j=i+1;j<asiaProfiles.length;j++){
+      const A = asiaProfiles[i];
+      const B = asiaProfiles[j];
+      const sharedSiteIds = intersectionValues(A.siteIds || new Set(), B.siteIds || new Set()).sort();
+      const sharedNames = intersectionValues(A.siteNames || new Set(), B.siteNames || new Set()).sort();
+      const sharedEvents = [];
+      const windowMin = Math.max(1, Number(document.getElementById('timeWindowMin')?.value || 30));
+      const windowMs = windowMin * 60 * 1000;
+      (A.events || []).filter(ev => ev.type === 'asia').forEach(e1 => {
+        (B.events || []).filter(ev => ev.type === 'asia').forEach(e2 => {
+          const sameSite = e1.siteId && e2.siteId && normalizeSiteKey(e1.siteId) === normalizeSiteKey(e2.siteId);
+          const sameName = normalizeLooseText(e1.siteName || '') && normalizeLooseText(e1.siteName || '') === normalizeLooseText(e2.siteName || '');
+          if(!(sameSite || sameName)) return;
+          if(!e1.date || !e2.date) return;
+          const diff = Math.abs(e1.date - e2.date);
+          if(diff > windowMs) return;
+          sharedEvents.push({
+            siteId: normalizeSiteKey(e1.siteId || e2.siteId),
+            siteName: e1.siteName || e2.siteName || '',
+            aTime: e1.date,
+            bTime: e2.date,
+            diffMin: Math.round(diff / 60000),
+            aLat: e1.lat ?? null,
+            aLon: e1.lon ?? null,
+            bLat: e2.lat ?? null,
+            bLon: e2.lon ?? null,
+            aLabel: A.number,
+            bLabel: B.number
+          });
+        });
+      });
+      rows.push({
+        a: A.number,
+        b: B.number,
+        sharedSiteIdCount: sharedSiteIds.length,
+        sharedSiteIds,
+        sharedSitePercent: safePercent(sharedSiteIds.length, (A.siteIds || new Set()).size, (B.siteIds || new Set()).size),
+        sharedNameCount: sharedNames.length,
+        sharedNames,
+        sharedNamePercent: safePercent(sharedNames.length, (A.siteNames || new Set()).size, (B.siteNames || new Set()).size),
+        sharedEventCount: sharedEvents.length,
+        sharedEvents: sharedEvents.slice(0, 20)
+      });
+    }
+  }
+  rows.sort((x,y)=>{
+    if(y.sharedSiteIdCount !== x.sharedSiteIdCount) return y.sharedSiteIdCount - x.sharedSiteIdCount;
+    if(y.sharedNameCount !== x.sharedNameCount) return y.sharedNameCount - x.sharedNameCount;
+    if(y.sharedEventCount !== x.sharedEventCount) return y.sharedEventCount - x.sharedEventCount;
+    return x.a.localeCompare(y.a);
+  });
+  return rows;
+}
+
+function renderAsiaIntersectDetails(row){
+  __currentAsiaRow = row;
+  const box = document.getElementById('asiaIntersectDetails');
+  if(!box) return;
+  if(!row){
+    box.innerHTML = '<div class="small">اضغط زر "عرض" لإظهار الأحداث المشتركة بين أي زوج من أرقام آسيا سيل.</div>';
+    return;
+  }
+  const mapButtons = row.sharedEvents.filter(ev => ev.aLat !== null && ev.aLon !== null && ev.bLat !== null && ev.bLon !== null)
+    .slice(0,5)
+    .map((ev, idx) => `<button class="secondary" style="padding:6px 10px" onclick="renderAsiaMapEvent(window.__asiaIntersectRows.find(x => x.a==='${'${row.a}'}' && x.b==='${'${row.b}'}') || row, ${idx})">خريطة ${idx+1}</button>`)
+    .join(' ');
+  box.innerHTML = `
+    <div><b>الرقم A:</b> ${row.a}</div>
+    <div><b>الرقم B:</b> ${row.b}</div>
+    <div><b>SITE_ID مشتركة:</b> ${row.sharedSiteIdCount} (${row.sharedSitePercent}%)</div>
+    <div><b>SITE_NAME مشتركة:</b> ${row.sharedNameCount} (${row.sharedNamePercent}%)</div>
+    <div><b>الأحداث المشتركة ضمن النافذة الزمنية:</b> ${row.sharedEventCount}</div>
+    ${mapButtons ? `<div class="map-mini-actions">${mapButtons}</div>` : '<div class="small" style="margin-top:8px">لا توجد إحداثيات كافية لرسم آسيا↔آسيا على الخريطة.</div>'}
+    <div class="value-list" style="margin-top:8px">${row.sharedEvents.length ? row.sharedEvents.map(ev => `${ev.siteName || '-'} | ${ev.siteId || '-'}<br>${formatDateTime(ev.aTime)} ↔ ${formatDateTime(ev.bTime)} (${ev.diffMin} د)`).join('<hr>') : 'لا توجد أحداث مشتركة ضمن النافذة الزمنية الحالية.'}</div>
+  `;
+}
+
+function renderAsiaSiteIntersectionTable(){
+  const tb = document.getElementById('asiaSiteIntersectTbody');
+  if(!tb) return;
+  const rows = getAsiaSiteIntersectionRows();
+  if(!rows.length){
+    tb.innerHTML = '<tr><td colspan="9">لا توجد أرقام آسيا سيل كافية للفحص.</td></tr>';
+    renderAsiaIntersectDetails(null);
+    return;
+  }
+  window.__asiaIntersectRows = rows;
+  tb.innerHTML = rows.map((r, idx)=>`
+    <tr>
+      <td>${r.a}</td>
+      <td>${r.b}</td>
+      <td>${r.sharedSiteIdCount}</td>
+      <td>${r.sharedSitePercent}%</td>
+      <td>${shortJoin(r.sharedSiteIds, 8)}</td>
+      <td>${r.sharedNameCount}</td>
+      <td>${r.sharedNamePercent}%</td>
+      <td>${shortJoin(r.sharedNames, 6)}</td>
+      <td><button class="secondary" style="padding:6px 10px" onclick="renderAsiaIntersectDetails(window.__asiaIntersectRows[${idx}])">عرض</button></td>
+    </tr>
+  `).join('');
+  renderAsiaIntersectDetails(rows[0]);
+}
+
+function getCrossCompanyIntersectionRows(){
+  const zainProfiles = [...profiles.values()].filter(p => p.company === 'زين');
+  const asiaProfiles = [...profiles.values()].filter(p => p.company === 'آسيا سيل');
+  const rows = [];
+  const radius = Math.max(50, Number(document.getElementById('crossDistanceM')?.value || 500));
+  const windowMin = Math.max(1, Number(document.getElementById('timeWindowMin')?.value || 30));
+  const windowMs = windowMin * 60 * 1000;
+  for(const Z of zainProfiles){
+    for(const A of asiaProfiles){
+      const zainNames = [...(Z.callLocations || new Set())];
+      const asiaNames = [...(A.siteNames || new Set())];
+      const sharedNames = [];
+      zainNames.forEach(zn => {
+        asiaNames.forEach(an => {
+          if(textSimilarityLoose(zn, an)) sharedNames.push(`${zn} ↔ ${an}`);
+        });
+      });
+      const dedupSharedNames = [...new Set(sharedNames)].sort();
+      const sharedEvents = [];
+      (Z.events || []).filter(ev => ev.type === 'cdr').forEach(e1 => {
+        (A.events || []).filter(ev => ev.type === 'asia').forEach(e2 => {
+          const textMatch = textSimilarityLoose(e1.callLocation || e1.towerName || '', e2.siteName || '');
+          const dist = haversineMeters(e1.lat, e1.lon, e2.lat, e2.lon);
+          const geoMatch = dist !== null && dist <= radius;
+          if(!(textMatch || geoMatch)) return;
+          if(!e1.date || !e2.date) return;
+          const diff = Math.abs(e1.date - e2.date);
+          if(diff > windowMs) return;
+          sharedEvents.push({
+            zainLocation: e1.callLocation || e1.towerName || '',
+            zainSiteId: e1.siteId || '',
+            zainTowerName: e1.towerName || '',
+            zainLat: e1.lat ?? null,
+            zainLon: e1.lon ?? null,
+            asiaName: e2.siteName || '',
+            asiaSiteId: e2.siteId || '',
+            asiaLat: e2.lat ?? null,
+            asiaLon: e2.lon ?? null,
+            distanceM: dist,
+            geoMatch,
+            textMatch,
+            zainTime: e1.date,
+            asiaTime: e2.date,
+            diffMin: Math.round(diff / 60000)
+          });
+        });
+      });
+      const geoCount = sharedEvents.filter(x => x.geoMatch).length;
+      const minDistance = sharedEvents.filter(x => x.distanceM !== null).reduce((m,x)=>m===null?x.distanceM:Math.min(m,x.distanceM), null);
+      rows.push({
+        zainNumber: Z.number,
+        asiaNumber: A.number,
+        sharedNameCount: dedupSharedNames.length,
+        sharedNames: dedupSharedNames,
+        sharedNamePercent: safePercent(dedupSharedNames.length, (Z.callLocations || new Set()).size, (A.siteNames || new Set()).size),
+        geoCount,
+        minDistance,
+        sharedEventCount: sharedEvents.length,
+        sharedEvents: sharedEvents.slice(0, 20)
+      });
+    }
+  }
+  rows.sort((x,y)=>{
+    if(y.sharedEventCount !== x.sharedEventCount) return y.sharedEventCount - x.sharedEventCount;
+    if(y.geoCount !== x.geoCount) return y.geoCount - x.geoCount;
+    if(y.sharedNameCount !== x.sharedNameCount) return y.sharedNameCount - x.sharedNameCount;
+    return x.zainNumber.localeCompare(y.zainNumber);
+  });
+  return rows;
+}
+
+function renderCrossCompanyIntersectDetails(row){
+  const box = document.getElementById('crossCompanyIntersectDetails');
+  if(!box) return;
+  __currentCrossCompanyRow = row;
+  if(!row){
+    box.innerHTML = '<div class="small">اضغط زر "عرض" لإظهار الأحداث المشتركة بين زين وآسيا سيل.</div>';
+    return;
+  }
+  const bestEvent = getBestCrossCompanyMapEvent(row);
+  box.innerHTML = `
+    <div><b>رقم زين:</b> ${row.zainNumber}</div>
+    <div><b>رقم آسيا سيل:</b> ${row.asiaNumber}</div>
+    <div><b>أسماء مناطق مشتركة:</b> ${row.sharedNameCount} (${row.sharedNamePercent}%)</div>
+    <div><b>مطابقات جغرافية ضمن ${Math.max(50, Number(document.getElementById('crossDistanceM')?.value || 500))} م:</b> ${row.geoCount}</div>
+    <div><b>أقرب مسافة:</b> ${row.minDistance !== null ? row.minDistance + ' م' : '-'}</div>
+    <div><b>الأحداث المشتركة ضمن النافذة الزمنية:</b> ${row.sharedEventCount}</div>
+    <div class="map-actions" style="margin-top:10px">
+      ${bestEvent ? `<button class="green" onclick="renderCrossCompanyMapEvent(__currentCrossCompanyRow, ${row.sharedEvents.indexOf(bestEvent)})">عرض أقرب مسافة على الخريطة</button>` : '<span class="small">لا توجد إحداثيات كافية لعرض الخريطة.</span>'}
+      ${renderCrossCompanyMapButtons(row)}
+    </div>
+    <div id="crossCompanyMapWrap">
+      <div id="crossCompanyMap"></div>
+      <div id="crossCompanyMapNote" class="map-note"></div>
+    </div>
+    <div class="value-list" style="margin-top:8px">${row.sharedEvents.length ? row.sharedEvents.map(ev => `زين: ${ev.zainLocation || '-'} | ${ev.zainSiteId || '-'}${ev.zainTowerName ? ' | ' + ev.zainTowerName : ''}<br>آسيا: ${ev.asiaName || '-'} | ${ev.asiaSiteId || '-'}${ev.distanceM !== null ? '<br>المسافة: ' + ev.distanceM + ' م' : ''}<br>${formatDateTime(ev.zainTime)} ↔ ${formatDateTime(ev.asiaTime)} (${ev.diffMin} د)${ev.textMatch ? '<br><span class="badge info">تطابق نصي</span>' : ''}${ev.geoMatch ? '<br><span class="badge strong">تطابق جغرافي</span>' : ''}`).join('<hr>') : 'لا توجد أحداث مشتركة ضمن النافذة الزمنية الحالية.'}</div>
+  `;
+  if(bestEvent) setTimeout(() => renderCrossCompanyMapEvent(row, row.sharedEvents.indexOf(bestEvent)), 50);
+}
+
+function renderCrossCompanyIntersectionTable(){
+  const tb = document.getElementById('crossCompanyIntersectTbody');
+  if(!tb) return;
+  const rows = getCrossCompanyIntersectionRows();
+  if(!rows.length){
+    tb.innerHTML = '<tr><td colspan="8">لا توجد بيانات كافية لفحص التقاطع بين زين وآسيا سيل.</td></tr>';
+    renderCrossCompanyIntersectDetails(null);
+    return;
+  }
+  window.__crossCompanyRows = rows;
+  tb.innerHTML = rows.map((r, idx)=>`
+    <tr>
+      <td>${r.zainNumber}</td>
+      <td>${r.asiaNumber}</td>
+      <td>${r.sharedNameCount}</td>
+      <td>${r.sharedNamePercent}%</td>
+      <td>${r.geoCount}</td>
+      <td>${r.minDistance !== null ? r.minDistance + ' م' : '-'}</td>
+      <td>${r.sharedEventCount}</td>
+      <td><button class="secondary" style="padding:6px 10px" onclick="renderCrossCompanyIntersectDetails(window.__crossCompanyRows[${idx}])">عرض</button></td>
+    </tr>
+  `).join('');
+  renderCrossCompanyIntersectDetails(rows[0]);
+}
+
+
+
+let __diagMap = null;
+let __diagLayers = [];
+function destroyDiagMap(){
+  if(__diagMap){
+    try{ __diagMap.remove(); }catch(e){}
+    __diagMap = null;
+  }
+}
+function escHtml(s){
+  return String(s ?? '').replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+}
+function getDistanceRadiusM(){
+  return Math.max(50, Number(document.getElementById('crossDistanceM')?.value || 500));
+}
+function renderUniversalMap(mapEvents, noteHtml=''){
+  const mapBox = document.getElementById('crossCompanyMap');
+  const noteBox = document.getElementById('crossCompanyMapNote');
+  if(!mapBox || !noteBox) return;
+  if(!Array.isArray(mapEvents) || !mapEvents.length){
+    mapBox.innerHTML = '<div class="small" style="padding:14px">لا توجد إحداثيات كافية للعرض على الخريطة.</div>';
+    noteBox.innerHTML = noteHtml || '';
+    return;
+  }
+  const valid = mapEvents.filter(ev => ev && ev.aLat !== null && ev.aLon !== null && ev.bLat !== null && ev.bLon !== null);
+  if(!valid.length){
+    mapBox.innerHTML = '<div class="small" style="padding:14px">لا توجد إحداثيات كافية للحدث/الأحداث المختارة.</div>';
+    noteBox.innerHTML = noteHtml || '';
+    return;
+  }
+  mapBox.innerHTML = '';
+  destroyDiagMap();
+  __diagMap = L.map(mapBox, {zoomControl:true, preferCanvas:true});
+  const imagery = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles © Esri'
+  });
+  const labels = L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Labels © Esri', opacity:0.8
+  });
+  imagery.addTo(__diagMap); labels.addTo(__diagMap);
+
+  const radius = getDistanceRadiusM();
+  const bounds = [];
+  valid.forEach((ev, idx) => {
+    const colorA = ev.companyA === 'آسيا سيل' ? '#dc2626' : '#2563eb';
+    const colorB = ev.companyB === 'آسيا سيل' ? '#dc2626' : '#2563eb';
+    const pointA = [ev.aLat, ev.aLon];
+    const pointB = [ev.bLat, ev.bLon];
+    bounds.push(pointA, pointB);
+
+    const markerA = L.circleMarker(pointA, {radius:8, color:colorA, weight:2, fillColor:colorA, fillOpacity:0.9});
+    const markerB = L.circleMarker(pointB, {radius:8, color:colorB, weight:2, fillColor:colorB, fillOpacity:0.9});
+    const circA = L.circle(pointA, {radius: radius, color: colorA, weight:1.5, fillColor: colorA, fillOpacity:0.08});
+    const circB = L.circle(pointB, {radius: radius, color: colorB, weight:1.5, fillColor: colorB, fillOpacity:0.08});
+    const line = L.polyline([pointA, pointB], {color: ev.lineColor || '#059669', weight: 3, opacity:0.85});
+
+    const popupA = `<b>${escHtml(ev.labelA || 'A')}</b><br>${escHtml(ev.companyA || '')}<br>${escHtml(ev.nameA || '-')}` + (ev.siteA ? `<br>ID: ${escHtml(ev.siteA)}` : '');
+    const popupB = `<b>${escHtml(ev.labelB || 'B')}</b><br>${escHtml(ev.companyB || '')}<br>${escHtml(ev.nameB || '-')}` + (ev.siteB ? `<br>ID: ${escHtml(ev.siteB)}` : '');
+    const linePopup = `المسافة: ${ev.distanceM !== null && ev.distanceM !== undefined ? ev.distanceM + ' م' : '-'}<br>الفرق الزمني: ${escHtml(ev.diffMin)} د`;
+    markerA.bindPopup(popupA, {maxWidth:220, autoPan:true, autoPanPadding:[20,20], closeButton:true});
+    markerB.bindPopup(popupB, {maxWidth:220, autoPan:true, autoPanPadding:[20,20], closeButton:true});
+    line.bindPopup(linePopup, {maxWidth:220, autoPan:true, autoPanPadding:[20,20]});
+    if(ev.distanceM !== null && ev.distanceM !== undefined){
+      line.bindTooltip(String(ev.distanceM) + ' م', {permanent:true, direction:'center', className:'distance-label'});
+    }
+    markerA.addTo(__diagMap); markerB.addTo(__diagMap); circA.addTo(__diagMap); circB.addTo(__diagMap); line.addTo(__diagMap);
+  });
+  if(bounds.length){
+    __diagMap.fitBounds(bounds, {padding:[30,30]});
+  } else {
+    __diagMap.setView([33.3152,44.3661], 11);
+  }
+  noteBox.innerHTML = noteHtml || 'يمكنك لمس أي نقطة لعرض معلوماتها أو لمس الخط لإظهار المسافة والفرق الزمني. النسخة الذكية تتعرف تلقائيًا على أعمدة الإحداثيات مثل LAT/LON وlat/lon.';
+}
+function renderZainMapEvent(row, eventIndex=0){
+  const noteBox = document.getElementById('crossCompanyMapNote');
+  if(!row || !row.sharedEvents || !row.sharedEvents.length){
+    renderUniversalMap([], '');
+    return;
+  }
+  const ev = row.sharedEvents[eventIndex];
+  const events = [{
+    aLat: ev.aLat, aLon: ev.aLon, bLat: ev.bLat, bLon: ev.bLon,
+    labelA: 'زين A: ' + row.a, labelB: 'زين B: ' + row.b,
+    companyA: 'زين', companyB: 'زين',
+    nameA: ev.callLocation || ev.towerName || '-', nameB: ev.callLocation || ev.towerName || '-',
+    siteA: ev.siteId || '', siteB: ev.siteId || '',
+    diffMin: ev.diffMin, distanceM: (ev.aLat !== null && ev.bLat !== null) ? haversineMeters(ev.aLat, ev.aLon, ev.bLat, ev.bLon) : null,
+    lineColor: '#059669'
+  }];
+  const note = `عرض مكاني لزوج زين. الموقع: <b>${escHtml(ev.callLocation || ev.towerName || '-')}</b> | Site ID: <b>${escHtml(ev.siteId || '-')}</b> | الفرق الزمني: <b>${ev.diffMin} د</b>`;
+  renderUniversalMap(events, note);
+}
+function renderAsiaMapEvent(row, eventIndex=0){
+  if(!row || !row.sharedEvents || !row.sharedEvents.length){
+    renderUniversalMap([], '');
+    return;
+  }
+  const ev = row.sharedEvents[eventIndex];
+  const events = [{
+    aLat: ev.aLat, aLon: ev.aLon, bLat: ev.bLat, bLon: ev.bLon,
+    labelA: 'آسيا A: ' + row.a, labelB: 'آسيا B: ' + row.b,
+    companyA: 'آسيا سيل', companyB: 'آسيا سيل',
+    nameA: ev.siteName || '-', nameB: ev.siteName || '-',
+    siteA: ev.siteId || '', siteB: ev.siteId || '',
+    diffMin: ev.diffMin, distanceM: (ev.aLat !== null && ev.bLat !== null) ? haversineMeters(ev.aLat, ev.aLon, ev.bLat, ev.bLon) : null,
+    lineColor: '#b45309'
+  }];
+  const note = `عرض مكاني لزوج آسيا سيل. الموقع: <b>${escHtml(ev.siteName || '-')}</b> | SITE_ID: <b>${escHtml(ev.siteId || '-')}</b> | الفرق الزمني: <b>${ev.diffMin} د</b>`;
+  renderUniversalMap(events, note);
+}
+
+let __currentCrossCompanyRow = null;
+let __currentZainRow = null;
+let __currentAsiaRow = null;
+
+function getBestCrossCompanyMapEvent(row){
+  if(!row || !row.sharedEvents || !row.sharedEvents.length) return null;
+  const geoMatches = row.sharedEvents.filter(ev => ev.geoMatch && ev.zainLat !== null && ev.zainLon !== null && ev.asiaLat !== null && ev.asiaLon !== null);
+  if(geoMatches.length){
+    geoMatches.sort((a,b)=>(a.distanceM ?? Infinity) - (b.distanceM ?? Infinity) || a.diffMin - b.diffMin);
+    return geoMatches[0];
+  }
+  const withCoords = row.sharedEvents.filter(ev => ev.zainLat !== null && ev.zainLon !== null && ev.asiaLat !== null && ev.asiaLon !== null);
+  if(withCoords.length){
+    withCoords.sort((a,b)=>(a.distanceM ?? Infinity) - (b.distanceM ?? Infinity) || a.diffMin - b.diffMin);
+    return withCoords[0];
+  }
+  return null;
+}
+
+
+function renderCrossCompanyMapButtons(row){
+  if(!row || !row.sharedEvents || !row.sharedEvents.length) return '';
+  const sorted = [...row.sharedEvents]
+    .filter(ev => ev.zainLat !== null && ev.zainLon !== null && ev.asiaLat !== null && ev.asiaLon !== null)
+    .sort((a,b)=>(Number(b.geoMatch)-Number(a.geoMatch)) || ((a.distanceM ?? Infinity)-(b.distanceM ?? Infinity)) || (a.diffMin-b.diffMin))
+    .slice(0,5);
+  if(!sorted.length) return '';
+  return sorted.map(ev => {
+    const idx = row.sharedEvents.indexOf(ev);
+    const label = `${ev.geoMatch ? 'جغرافي' : 'نصي'}${ev.distanceM !== null ? ' - ' + ev.distanceM + 'م' : ''}`;
+    return `<button class="secondary" style="padding:6px 10px" onclick="renderCrossCompanyMapEvent(__currentCrossCompanyRow, ${idx})">${label}</button>`;
+  }).join(' ');
+}
+
+function renderCrossCompanyMapEvent(row, eventIndex=0){
+  __currentCrossCompanyRow = row;
+  if(!row || !row.sharedEvents || !row.sharedEvents.length){
+    renderUniversalMap([], '');
+    return;
+  }
+  const ev = row.sharedEvents[eventIndex];
+  if(!ev || ev.zainLat === null || ev.zainLon === null || ev.asiaLat === null || ev.asiaLon === null){
+    renderUniversalMap([], 'لا توجد إحداثيات كافية لهذا الحدث. النسخة الذكية تبحث تلقائيًا في LAT/LON وlat/lon وغيرها، لكن هذا الحدث نفسه لا يحتوي إحداثيات مكتملة.');
+    return;
+  }
+  const events = [{
+    aLat: ev.zainLat, aLon: ev.zainLon, bLat: ev.asiaLat, bLon: ev.asiaLon,
+    labelA: 'زين: ' + row.zainNumber, labelB: 'آسيا سيل: ' + row.asiaNumber,
+    companyA: 'زين', companyB: 'آسيا سيل',
+    nameA: ev.zainLocation || ev.zainTowerName || '-', nameB: ev.asiaName || '-',
+    siteA: ev.zainSiteId || '', siteB: ev.asiaSiteId || '',
+    diffMin: ev.diffMin, distanceM: ev.distanceM, lineColor: ev.geoMatch ? '#059669' : '#f59e0b'
+  }];
+  const note = `الخريطة تعرض الحدث المختار بين زين وآسيا سيل. المسافة: <b>${ev.distanceM !== null ? ev.distanceM + ' م' : '-'}</b> | الفرق الزمني: <b>${ev.diffMin} د</b>${ev.geoMatch ? ' | <span class="badge strong">تطابق جغرافي</span>' : ''}${ev.textMatch ? ' | <span class="badge info">تطابق نصي</span>' : ''}`;
+  renderUniversalMap(events, note);
+}
+
+function recalcLinks(){
+
+  pairResults = buildPairResults();
+  renderLinksTable();
+  renderNumbersTable();
+  renderDangerImeiTable();
+  renderLocationTimeMatches();
+  renderZainSiteIntersectionTable();
+  renderAsiaSiteIntersectionTable();
+  renderCrossCompanyIntersectionTable();
+  renderEntityGraph();
+}
+
+function resetAll(){
+  profiles = new Map();
+  fileMatches = [];
+  pairResults = [];
+  zainTowerMap = new Map();
+  document.getElementById('zainCdrFiles').value = '';
+  document.getElementById('zainImeiFiles').value = '';
+  document.getElementById('asiaCdrFiles').value = '';
+  document.getElementById('zainTowerFiles').value = '';
+  document.getElementById('numberFilter').value = '';
+  document.getElementById('fileMatches').textContent = 'لا توجد ملفات محللة بعد.';
+  document.getElementById('debugProfiles').textContent = 'لا توجد بيانات بعد.';
+  document.getElementById('numbersTbody').innerHTML = '';
+  document.getElementById('linksTbody').innerHTML = '';
+  document.getElementById('dangerImeiTbody').innerHTML = '';
+  document.getElementById('locationTimeTbody').innerHTML = '';
+  document.getElementById('zainSiteIntersectTbody').innerHTML = '';
+  document.getElementById('asiaSiteIntersectTbody').innerHTML = '';
+  document.getElementById('crossCompanyIntersectTbody').innerHTML = '';
+  document.getElementById('locationWindowTbody').innerHTML = '';
+  document.getElementById('stats').innerHTML = '';
+  document.getElementById('entityGraph').innerHTML = '';
+  const d=document.getElementById('graphNodeDetails');
+  if(d) d.innerHTML='<div class="small">اضغط على أي عقدة في الرسم الحر أو الهيكلي لإظهار تفاصيلها هنا.</div>';
+  destroyFreeNetwork();
+  pinnedNodes = new Set();
+  selectedGraphNodeId = null;
+  clearMessages();
+}
+
+function exportExcel(){
+  try{
+    const wb = XLSX.utils.book_new();
+
+    const nums = [...profiles.values()].map(p=>({
+      الرقم:p.number,
+      الشركة:p.company,
+      عدد_الملفات:p.sourceFiles.size,
+      الملفات:[...p.sourceFiles].join(' | '),
+      السجلات:p.records,
+      عدد_IMEI:p.imeis.size,
+      كل_IMEI:[...p.imeis].join(' | '),
+      عدد_المواقع:p.locations.size,
+      عينات_مواقع:[...p.locations].slice(0,8).join(' | '),
+      عدد_الجهات:p.contacts.size,
+      اول_ظهور:formatDateTime(p.first),
+      اخر_ظهور:formatDateTime(p.last)
+    }));
+
+    const links = pairResults.map(r=>({
+      الرقم_A:r.a,
+      الرقم_B:r.b,
+      الدرجة:r.score,
+      التقييم:r.label,
+      IMEI_مشتركة:r.sharedImei,
+      القيم_المشتركة_لـ_IMEI:(r.imeiValues||[]).join(' | '),
+      مواقع_مشتركة:r.sharedLocations ?? '-',
+      القيم_المشتركة_للمواقع:(r.locationValues||[]).join(' | '),
+      جهات_مشتركة:r.sharedContacts ?? '-',
+      وقت_مشترك:r.sharedTime ?? '-'
+    }));
+
+    const matches = fileMatches.map(f=>({
+      الملف:f.file,
+      الشركة:f.company,
+      النوع:f.type,
+      الوصف:f.subject
+    }));
+
+    const usage = new Map();
+    [...profiles.values()].forEach(p=>{
+      p.imeis.forEach(im=>{
+        if(!usage.has(im)) usage.set(im, new Set());
+        usage.get(im).add(p.number);
+      });
+    });
+
+    const dangerSheet = [...usage.entries()].map(([im, nums])=>({
+      IMEI: im,
+      عدد_الارقام: nums.size,
+      الارقام_المرتبطة: [...nums].sort().join(' | ')
+    })).sort((a,b)=>b['عدد_الارقام']-a['عدد_الارقام']);
+
+    const towersSheet = [...zainTowerMap.values()].map(t=>({
+      siteKey:t.siteKey,
+      siteName:t.siteName,
+      lat:t.lat,
+      lon:t.lon,
+      bore:t.bore
+    }));
+
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(matches.length?matches:[{}]), 'Files');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(nums.length?nums:[{}]), 'Numbers');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(links.length?links:[{}]), 'Links');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dangerSheet.length?dangerSheet:[{}]), 'Danger_IMEI');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(towersSheet.length?towersSheet:[{}]), 'Zain_Towers');
+
+    XLSX.writeFile(wb, 'entity_graph_numbers_imei_locations.xlsx');
+    showSuccess('تم تصدير Excel بنجاح.');
+  }catch(err){ showError('فشل تصدير Excel: ' + (err.message || err)); }
+}
+
+async function exportPdf(){
+  try{
+    clearMessages();
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const target = document.body;
+
+    const canvas = await html2canvas(target, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      scrollY: -window.scrollY
+    });
+
+    const imgData = canvas.toDataURL('image/png');
+    const pdfWidth = 210;
+    const pageHeight = 297;
+    const imgWidth = pdfWidth;
+    const imgHeight = canvas.height * imgWidth / canvas.width;
+
+    let heightLeft = imgHeight;
+    let position = 0;
+
+    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+    heightLeft -= pageHeight;
+
+    while(heightLeft > 0){
+      position = heightLeft - imgHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+    }
+
+    pdf.save('entity_report.pdf');
+    showSuccess('تم تصدير PDF بنجاح.');
+  }catch(err){
+    showError('فشل تصدير PDF: ' + (err.message || err));
+  }
+}
+
+document.getElementById('analyzeBtn').addEventListener('click', analyzeFiles);
+document.getElementById('applyFilterBtn').addEventListener('click', recalcLinks);
+document.getElementById('graphMode').addEventListener('change', renderEntityGraph);
+document.getElementById('resetGraphBtn').addEventListener('click', renderEntityGraph);
+document.getElementById('pinSelectedBtn').addEventListener('click', togglePinSelectedNode);
+document.getElementById('resetBtn').addEventListener('click', resetAll);
+document.getElementById('exportExcelBtn').addEventListener('click', exportExcel);
+document.getElementById('exportPdfBtn').addEventListener('click', exportPdf);
+document.getElementById('searchByLocationTimeBtn').addEventListener('click', renderLocationWindowSearch);
+document.getElementById('dangerImeiThreshold').addEventListener('change', ()=>{ renderDangerImeiTable(); renderEntityGraph(); renderStats(); });
+document.getElementById('locationMatchFilter').addEventListener('change', renderLocationTimeMatches);
+document.getElementById('timeWindowMin').addEventListener('change', renderLocationTimeMatches);
+</script>
+</body>
+</html>
